@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111317" />
+    <meta name="theme-color" content="#15161c" />
     <meta name="description" content="Find your people and build your Lightning network." />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" href="/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/lightning-icon.svg" />
     <link rel="stylesheet" href="/styles.css" />
     <title>Lightning — community networks</title>
   </head>
@@ -103,13 +103,18 @@
 
     <main id="app-view" class="workspace" hidden>
       <nav class="server-rail" aria-label="Networks">
-        <button class="rail-home" id="home-button" type="button" aria-label="Direct messages" title="Direct messages">
+        <button class="rail-home" id="home-button" type="button" aria-label="Lightning home" title="Lightning home">
           <span class="brand-mark" aria-hidden="true">⚡</span>
+        </button>
+        <button class="rail-home direct-messages-home" id="friends-rail-button" type="button" aria-label="Friends and messages" title="Friends and messages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.2-.7L4 20l1.7-4.1A7.5 7.5 0 1 1 20 11.5Z"/></svg>
         </button>
         <div class="rail-divider"></div>
         <div class="server-list" id="server-list"></div>
-        <button class="rail-action" id="create-server" type="button" aria-label="Create a network" title="Create a network">+</button>
-        <button class="rail-action join-server-action" id="join-server" type="button" aria-label="Join a network" title="Join a network">↗</button>
+        <div class="rail-bottom">
+          <button class="rail-action" id="create-server" type="button" aria-label="Create a network" title="Create a network">+</button>
+          <button class="rail-action join-server-action" id="join-server" type="button" aria-label="Explore networks" title="Explore networks">◎</button>
+        </div>
       </nav>
 
       <aside class="sidebar" id="sidebar">
@@ -121,7 +126,6 @@
           <div class="workspace-label" id="workspace-label">
             <span class="workspace-avatar" id="workspace-avatar" aria-hidden="true">H</span>
             <span class="workspace-label-text"><strong id="workspace-name">Direct messages</strong><small id="workspace-subtitle">Your conversations</small></span>
-            <button class="icon-button invite-button" id="invite-members" type="button" aria-label="Invite people" title="Invite people">＋</button>
           </div>
           <nav class="sidebar-primary-nav" aria-label="Main navigation">
             <button class="sidebar-nav-item is-selected" id="friends-button" type="button">
@@ -130,17 +134,18 @@
             <button class="sidebar-nav-item" id="explore-button" type="button">
               <span class="nav-icon">⌕</span><span>Explore</span>
             </button>
-            <button class="sidebar-nav-item" id="import-base44" type="button">
-              <span class="nav-icon">↓</span><span>Import archive</span>
-            </button>
-            <button class="sidebar-nav-item" id="owner-button" type="button" hidden>
-              <span class="nav-icon">⚙</span><span>Owner console</span>
+            <button class="sidebar-nav-item" id="join-invite" type="button">
+              <span class="nav-icon">↗</span><span>Join by invite</span>
             </button>
           </nav>
           <div class="channel-section" id="server-section" hidden>
-            <div class="section-heading"><span>NETWORK CHANNELS</span><button class="icon-button" id="new-channel" type="button" aria-label="Create channel" title="Create channel">+</button></div>
+            <label class="channel-search" for="channel-search"><span aria-hidden="true">⌕</span><input id="channel-search" type="search" placeholder="Search channels..." aria-label="Search channels" /></label>
             <nav class="channel-list" id="channel-list" aria-label="Network channels"></nav>
             <p class="sidebar-empty" id="channel-empty" hidden>No channels yet. Create one to start.</p>
+            <div class="server-sidebar-actions">
+              <button class="sidebar-action" id="new-channel" type="button"><span aria-hidden="true">＋</span> Channel</button>
+              <button class="sidebar-action" id="invite-members" type="button"><span aria-hidden="true">♙</span> Invite</button>
+            </div>
           </div>
           <div class="dm-section">
             <div class="section-heading"><span>DIRECT MESSAGES</span><button class="icon-button" id="new-group-dm" type="button" aria-label="Start a group message" title="Start a group message">+</button></div>
@@ -184,6 +189,55 @@
         </header>
 
         <div class="connection-banner" id="connection-banner" role="status" hidden></div>
+
+        <section class="dashboard-view" id="dashboard-view" hidden>
+          <div class="dashboard-content">
+            <div class="dashboard-topline">
+              <div class="dashboard-heading">
+                <p class="eyebrow"><span aria-hidden="true">⚡</span> LIGHTNING PULSE</p>
+                <h2><span id="dashboard-greeting">Good evening,</span> <strong id="dashboard-name">Member</strong></h2>
+                <p>Here's what's happening across your networks</p>
+              </div>
+              <div class="dashboard-actions">
+                <button class="dashboard-text-action" id="import-base44" type="button"><span aria-hidden="true">↓</span> Import archive</button>
+              </div>
+            </div>
+            <div class="dashboard-stats" aria-label="Network overview">
+              <article class="dashboard-stat">
+                <span class="stat-icon stat-networks" aria-hidden="true">♙</span>
+                <span class="stat-copy"><strong id="dashboard-network-count">0</strong><small>Networks</small></span>
+              </article>
+              <article class="dashboard-stat">
+                <span class="stat-icon stat-channels" aria-hidden="true">◉</span>
+                <span class="stat-copy"><strong id="dashboard-channel-count">0</strong><small>Channels</small></span>
+              </article>
+              <article class="dashboard-stat">
+                <span class="stat-icon stat-activity" aria-hidden="true">↗</span>
+                <span class="stat-copy"><strong id="dashboard-activity">Active</strong><small>Activity</small></span>
+              </article>
+              <article class="dashboard-stat">
+                <span class="stat-icon stat-events" aria-hidden="true">▣</span>
+                <span class="stat-copy"><strong>—</strong><small>Events</small></span>
+              </article>
+            </div>
+            <div class="dashboard-networks-heading">
+              <h3>Your Networks</h3>
+              <button class="dashboard-create-button" id="dashboard-create-server" type="button"><span aria-hidden="true">⚡</span> New Network</button>
+            </div>
+            <p class="dashboard-feedback" id="dashboard-feedback" role="status" hidden></p>
+            <div class="dashboard-network-grid" id="dashboard-network-list"></div>
+          </div>
+          <footer class="dashboard-footer">
+            <div class="dashboard-footer-user">
+              <span class="dashboard-footer-avatar" id="dashboard-user-avatar" aria-hidden="true">M</span>
+              <span class="dashboard-footer-copy"><strong id="dashboard-user-name">Member</strong><small id="dashboard-user-email"></small></span>
+              <button class="icon-button dashboard-signout" id="dashboard-sign-out" type="button" aria-label="Sign out" title="Sign out">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-8h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" /></svg>
+              </button>
+            </div>
+            <button class="dashboard-admin-badge" id="owner-button" type="button" hidden><span aria-hidden="true">♢</span> Admin</button>
+          </footer>
+        </section>
 
         <section class="owner-view" id="owner-view" hidden>
           <div class="owner-content">

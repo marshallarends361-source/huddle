@@ -714,7 +714,6 @@ drop policy if exists huddle_messages_delete_own on public.huddle_messages;
 create policy huddle_messages_delete_own on public.huddle_messages
   for delete to authenticated using (author_id = auth.uid());
 
-alter table realtime.messages enable row level security;
 drop policy if exists huddle_presence_read on realtime.messages;
 create policy huddle_presence_read on realtime.messages
   for select to authenticated using (

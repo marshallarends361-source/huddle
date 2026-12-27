@@ -41,6 +41,7 @@ const el = {
   googleAuth: $("#google-auth"),
   backToLogin: $("#back-to-login"),
   serverList: $("#server-list"),
+  railFriendsButton: $("#friends-rail-button"),
   serverSection: $("#server-section"),
   workspaceName: $("#workspace-name"),
   workspaceSubtitle: $("#workspace-subtitle"),
@@ -50,12 +51,27 @@ const el = {
   dmList: $("#dm-list"),
   dmEmpty: $("#dm-empty"),
   friendsButton: $("#friends-button"),
+  joinInviteButton: $("#join-invite"),
+  channelSearch: $("#channel-search"),
   exploreButton: $("#explore-button"),
   exploreView: $("#explore-view"),
   exploreList: $("#explore-network-list"),
   exploreSearch: $("#explore-search"),
   exploreFeedback: $("#explore-feedback"),
   emptyExploreButton: $("#empty-explore-networks"),
+  dashboardView: $("#dashboard-view"),
+  dashboardGreeting: $("#dashboard-greeting"),
+  dashboardName: $("#dashboard-name"),
+  dashboardNetworkCount: $("#dashboard-network-count"),
+  dashboardChannelCount: $("#dashboard-channel-count"),
+  dashboardActivity: $("#dashboard-activity"),
+  dashboardFeedback: $("#dashboard-feedback"),
+  dashboardNetworkList: $("#dashboard-network-list"),
+  dashboardCreateButton: $("#dashboard-create-server"),
+  dashboardUserAvatar: $("#dashboard-user-avatar"),
+  dashboardUserName: $("#dashboard-user-name"),
+  dashboardUserEmail: $("#dashboard-user-email"),
+  dashboardSignOut: $("#dashboard-sign-out"),
   ownerButton: $("#owner-button"),
   base44ImportButton: $("#import-base44"),
   base44ImportDialog: $("#base44-import-dialog"),
@@ -155,6 +171,8 @@ let authMode = "login";
 let activeView = "friends";
 let servers = [];
 let publicServers = [];
+let dashboardMemberCounts = new Map();
+let dashboardChannelCount = 0;
 let currentServer = null;
 let channels = [];
 let currentChannel = null;
@@ -324,6 +342,11 @@ function setHeader(title, subtitle, symbol = "#") {
   el.channelSubtitle.textContent = subtitle;
 }
 
+function setWorkspaceMode(mode) {
+  el.appView.classList.toggle("is-dashboard-mode", mode === "dashboard");
+  el.appView.classList.toggle("is-server-mode", mode === "channel");
+}
+
 function setConnection(text, connected = false) {
   el.onlineCount.textContent = text;
   el.connectionDot.classList.toggle("is-offline", !connected);
@@ -334,6 +357,9 @@ function setProfile(user) {
   el.userName.textContent = name;
   el.userEmail.textContent = user.email || "";
   el.userAvatar.textContent = initials(name);
+  el.dashboardUserName.textContent = name;
+  el.dashboardUserEmail.textContent = user.email || "";
+  el.dashboardUserAvatar.textContent = initials(name);
 }
 
 function closeSidebar() {
@@ -389,7 +415,8 @@ async function handleSession(nextSession) {
   el.startup.hidden = true;
   el.authView.hidden = true;
   el.appView.hidden = false;
-  activeView = "friends";
+  activeView = "dashboard";
+  setWorkspaceMode("dashboard");
   setConnection("Connecting");
   try {
     await refreshOwnerAccess();
@@ -397,7 +424,7 @@ async function handleSession(nextSession) {
     subscribeToWorkspace();
     subscribeToPresence();
     const joinedFromInvite = await handleInviteFromUrl();
-    if (!joinedFromInvite) await showFriends();
+    if (!joinedFromInvite) await showDashboard();
   } catch (error) {
     console.error("Could not load Huddle workspace:", error);
     setBanner(`Could not load your workspace: ${friendlyError(error)}`);
@@ -521,6 +548,9 @@ function subscribeToPresence() {
     .on("presence", { event: "sync" }, () => {
       onlineUsers = new Set(Object.keys(presenceSubscription.presenceState()));
       if (activeView === "friends") renderFriends();
+      if (activeView === "dashboard") {
+        el.dashboardActivity.textContent = onlineUsers.size ? "Active" : "Ready";
+      }
       setConnection(`${onlineUsers.size} online`, true);
     })
     .subscribe(async (status, error) => {
@@ -595,6 +625,7 @@ async function selectServer(server) {
   currentConversation = null;
   currentChannel = null;
   activeView = "channel";
+  setWorkspaceMode("channel");
   el.ownerView.hidden = true;
   el.ownerButton.classList.remove("is-selected");
   closeSidebar();
@@ -604,8 +635,10 @@ async function selectServer(server) {
   el.workspaceName.textContent = server.name;
   el.workspaceSubtitle.textContent = server.role === "owner" || server.role === "admin" ? "Your network" : "Network";
   el.workspaceAvatar.textContent = initials(server.name);
+  el.channelSearch.value = "";
   el.friendsButton.classList.remove("is-selected");
   el.friendsView.hidden = true;
+  el.dashboardView.hidden = true;
   el.exploreView.hidden = true;
   el.exploreButton.classList.remove("is-selected");
   el.chatView.hidden = false;
@@ -650,12 +683,14 @@ function renderChannels() {
     const heading = document.createElement("span");
     heading.className = "channel-category";
     heading.textContent = category;
+    heading.dataset.category = category;
     el.channelList.append(heading);
     for (const channel of categoryChannels) {
       const button = document.createElement("button");
       button.className = `channel-item${currentChannel?.id === channel.id ? " is-selected" : ""}`;
       button.type = "button";
       button.dataset.id = channel.id;
+      button.dataset.category = category;
       const symbol = document.createElement("span");
       symbol.className = "channel-symbol";
       symbol.textContent = channel.kind === "voice" ? "◖" : "#";
@@ -667,12 +702,38 @@ function renderChannels() {
       el.channelList.append(button);
     }
   }
+  filterChannels();
+}
+
+function filterChannels() {
+  const query = el.channelSearch.value.trim().toLowerCase();
+  const visibleByCategory = new Map();
+  let visibleCount = 0;
+  for (const button of $$(".channel-item", el.channelList)) {
+    const visible = button.querySelector(".channel-name").textContent.toLowerCase().includes(query);
+    button.hidden = !visible;
+    if (visible) {
+      visibleCount += 1;
+      visibleByCategory.set(button.dataset.category, true);
+    }
+  }
+  for (const heading of $$(".channel-category", el.channelList)) {
+    heading.hidden = !visibleByCategory.has(heading.dataset.category);
+  }
+  if (channels.length && query && !visibleCount) {
+    el.channelEmpty.textContent = "No channels match your search.";
+    el.channelEmpty.hidden = false;
+  } else {
+    el.channelEmpty.textContent = "No channels yet. Create one to start.";
+    el.channelEmpty.hidden = channels.length > 0;
+  }
 }
 
 async function selectChannel(channel) {
   currentChannel = channel;
   currentConversation = null;
   activeView = "channel";
+  setWorkspaceMode("channel");
   el.ownerView.hidden = true;
   el.ownerButton.classList.remove("is-selected");
   el.headerTools.hidden = false;
@@ -687,6 +748,7 @@ async function selectChannel(channel) {
   el.messageForm.hidden = false;
   el.chatView.hidden = false;
   el.friendsView.hidden = true;
+  el.dashboardView.hidden = true;
   el.exploreView.hidden = true;
   el.exploreButton.classList.remove("is-selected");
   el.friendsButton.classList.remove("is-selected");
@@ -769,6 +831,7 @@ async function selectConversation(conversation) {
   currentConversation = conversation;
   currentChannel = null;
   activeView = "conversation";
+  setWorkspaceMode("default");
   el.ownerView.hidden = true;
   el.ownerButton.classList.remove("is-selected");
   el.headerTools.hidden = false;
@@ -781,6 +844,7 @@ async function selectConversation(conversation) {
   renderConversations();
   closeSidebar();
   el.friendsView.hidden = true;
+  el.dashboardView.hidden = true;
   el.exploreView.hidden = true;
   el.exploreButton.classList.remove("is-selected");
   el.chatView.hidden = false;
@@ -799,10 +863,106 @@ async function selectConversation(conversation) {
   await subscribeToMessages({ conversationId: conversation.id });
 }
 
+async function showDashboard() {
+  activeView = "dashboard";
+  currentChannel = null;
+  currentConversation = null;
+  setWorkspaceMode("dashboard");
+  el.ownerView.hidden = true;
+  el.ownerButton.classList.remove("is-selected");
+  el.friendsButton.classList.remove("is-selected");
+  el.exploreButton.classList.remove("is-selected");
+  el.serverSection.hidden = true;
+  $("#invite-members").hidden = true;
+  el.headerTools.hidden = true;
+  el.chatView.hidden = true;
+  el.friendsView.hidden = true;
+  el.exploreView.hidden = true;
+  el.dashboardView.hidden = false;
+  closeSidebar();
+  renderServers();
+  const hour = new Date().getHours();
+  el.dashboardGreeting.textContent = hour < 12 ? "Good morning," : hour < 17 ? "Good afternoon," : "Good evening,";
+  el.dashboardName.textContent = displayName(session.user);
+  await loadDashboard();
+}
+
+async function loadDashboard() {
+  const serverIds = servers.map((server) => server.id);
+  dashboardMemberCounts = new Map();
+  dashboardChannelCount = 0;
+  if (serverIds.length) {
+    try {
+      const [channelResult, memberResult] = await Promise.all([
+        supabase.from("huddle_channels").select("server_id").in("server_id", serverIds),
+        supabase.from("huddle_server_members").select("server_id").in("server_id", serverIds),
+      ]);
+      if (channelResult.error) throw channelResult.error;
+      if (memberResult.error) throw memberResult.error;
+      dashboardChannelCount = channelResult.data?.length || 0;
+      for (const member of memberResult.data || []) {
+        dashboardMemberCounts.set(member.server_id, (dashboardMemberCounts.get(member.server_id) || 0) + 1);
+      }
+      el.dashboardFeedback.hidden = true;
+    } catch (error) {
+      el.dashboardFeedback.textContent = `Network stats are unavailable: ${friendlyError(error)}`;
+      el.dashboardFeedback.hidden = false;
+    }
+  } else {
+    el.dashboardFeedback.hidden = true;
+  }
+  renderDashboard();
+}
+
+function renderDashboard() {
+  el.dashboardNetworkCount.textContent = String(servers.length);
+  el.dashboardChannelCount.textContent = String(dashboardChannelCount);
+  el.dashboardActivity.textContent = onlineUsers.size ? "Active" : "Ready";
+  el.dashboardNetworkList.replaceChildren();
+  if (!servers.length) {
+    const empty = document.createElement("p");
+    empty.className = "dashboard-empty";
+    empty.textContent = "Your networks will show up here. Create one or explore public communities to get started.";
+    el.dashboardNetworkList.append(empty);
+    return;
+  }
+  for (const server of servers) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "dashboard-network-card";
+    card.dataset.serverId = server.id;
+    card.setAttribute("aria-label", `Open ${server.name}`);
+    const avatar = document.createElement("span");
+    avatar.className = "dashboard-network-avatar";
+    if (typeof server.icon_url === "string" && /^https?:\/\//i.test(server.icon_url)) {
+      const image = document.createElement("img");
+      image.src = server.icon_url;
+      image.alt = "";
+      avatar.append(image);
+    } else {
+      avatar.textContent = initials(server.name);
+    }
+    const copy = document.createElement("span");
+    copy.className = "dashboard-network-copy";
+    const name = document.createElement("strong");
+    name.textContent = server.name;
+    const count = document.createElement("small");
+    const members = dashboardMemberCounts.get(server.id) || 0;
+    count.textContent = `${members} member${members === 1 ? "" : "s"}`;
+    copy.append(name, count);
+    const description = document.createElement("span");
+    description.className = "dashboard-network-description";
+    description.textContent = server.description || `A ${server.category || "community"} network`;
+    card.append(avatar, copy, description);
+    el.dashboardNetworkList.append(card);
+  }
+}
+
 async function showFriends() {
   activeView = "friends";
   currentChannel = null;
   currentConversation = null;
+  setWorkspaceMode("default");
   el.ownerView.hidden = true;
   el.ownerButton.classList.remove("is-selected");
   el.exploreButton.classList.remove("is-selected");
@@ -818,6 +978,7 @@ async function showFriends() {
   el.headerTools.hidden = true;
   el.chatView.hidden = true;
   el.friendsView.hidden = false;
+  el.dashboardView.hidden = true;
   el.exploreView.hidden = true;
   el.exploreButton.classList.remove("is-selected");
   setHeader("Friends", "Find your people and start a conversation.", "♙");
@@ -839,6 +1000,7 @@ async function showExplore() {
   activeView = "explore";
   currentChannel = null;
   currentConversation = null;
+  setWorkspaceMode("default");
   el.ownerView.hidden = true;
   el.ownerButton.classList.remove("is-selected");
   el.friendsButton.classList.remove("is-selected");
@@ -848,6 +1010,7 @@ async function showExplore() {
   el.headerTools.hidden = true;
   el.chatView.hidden = true;
   el.friendsView.hidden = true;
+  el.dashboardView.hidden = true;
   el.exploreView.hidden = false;
   el.workspaceName.textContent = "Explore";
   el.workspaceSubtitle.textContent = "Public networks";
@@ -1007,6 +1170,7 @@ async function refreshOwnerAccess() {
 async function showOwnerConsole() {
   if (!ownerAccess) return;
   activeView = "owner";
+  setWorkspaceMode("default");
   closeSidebar();
   el.ownerButton.classList.add("is-selected");
   el.friendsButton.classList.remove("is-selected");
@@ -1014,6 +1178,7 @@ async function showOwnerConsole() {
   el.ownerView.hidden = false;
   el.chatView.hidden = true;
   el.friendsView.hidden = true;
+  el.dashboardView.hidden = true;
   el.exploreView.hidden = true;
   el.headerTools.hidden = true;
   el.serverSection.hidden = true;
@@ -1589,6 +1754,7 @@ async function importBase44Archive(event) {
     if (!archive.networks.length) throw new Error("This archive contains no networks to import.");
     const result = await importBase44Data(supabase, session.user.id, archive);
     await loadServers();
+    if (activeView === "dashboard") await loadDashboard();
     el.base44ImportMessage.textContent =
       `Added ${result.createdServers} server${result.createdServers === 1 ? "" : "s"} and ${result.importedChannels} channel${result.importedChannels === 1 ? "" : "s"}. ` +
       `${result.reusedServers} previously imported server${result.reusedServers === 1 ? " was" : "s were"} reused; ${result.skippedChannels} channel${result.skippedChannels === 1 ? " was" : "s were"} skipped. ` +
@@ -2111,15 +2277,25 @@ function bindEvents() {
   el.backToLogin.addEventListener("click", () => setAuthMode("login"));
   el.googleAuth.addEventListener("click", startGoogleAuth);
   el.signOut.addEventListener("click", signOut);
+  el.dashboardSignOut.addEventListener("click", signOut);
   el.friendsButton.addEventListener("click", showFriends);
+  el.railFriendsButton.addEventListener("click", showFriends);
   el.exploreButton.addEventListener("click", showExplore);
+  el.joinInviteButton.addEventListener("click", () => el.joinDialog.showModal());
   el.ownerButton.addEventListener("click", showOwnerConsole);
   el.base44ImportButton.addEventListener("click", () => {
     el.base44ImportMessage.hidden = true;
     el.base44ImportDialog.showModal();
   });
   el.base44ImportForm.addEventListener("submit", importBase44Archive);
-  $("#home-button").addEventListener("click", showFriends);
+  $("#home-button").addEventListener("click", showDashboard);
+  el.dashboardCreateButton.addEventListener("click", () => el.serverDialog.showModal());
+  el.dashboardNetworkList.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-server-id]");
+    const server = servers.find((item) => item.id === card?.dataset.serverId);
+    if (server) selectServer(server);
+  });
+  el.channelSearch.addEventListener("input", filterChannels);
   el.emptyExploreButton.addEventListener("click", showExplore);
   el.exploreSearch.addEventListener("input", renderPublicServers);
   el.exploreList.addEventListener("click", (event) => {
@@ -2141,7 +2317,7 @@ function bindEvents() {
   });
   $("#create-server").addEventListener("click", () => el.serverDialog.showModal());
   $("#empty-create-server").addEventListener("click", () => el.serverDialog.showModal());
-  $("#join-server").addEventListener("click", () => el.joinDialog.showModal());
+  $("#join-server").addEventListener("click", showExplore);
   $("#new-channel").addEventListener("click", () => {
     setDialogError(el.channelError, "");
     el.channelDialog.showModal();
