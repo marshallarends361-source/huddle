@@ -33,3 +33,9 @@ Enable email/password authentication in Supabase. If using Google sign-in, enabl
 Create a LiveKit Cloud project and set the three `LIVEKIT_*` variables in Vercel. The server function verifies the Supabase access token and database membership before signing a short-lived room token. API secrets never reach the browser. Calls support microphone, camera, screen sharing, and multiple participants.
 
 After changing environment variables or applying the SQL, redeploy the Vercel project. Use HTTPS for microphone, camera, and screen-sharing permissions.
+
+## Importing a Base44 archive
+
+Sign in to Huddle, choose **Import archive**, and select the Base44 ZIP export. The importer adds each exported network as a server owned by the signed-in account and imports its channels; it does not replace existing Huddle data. Re-importing the same archive resumes safely without duplicating its servers or channels.
+
+Base44 user IDs cannot be matched reliably to Supabase accounts, so member lists, friend links, and messages are not imported. Channels are mapped to Huddle text or voice types, and categories and other unsupported Base44 fields are not retained.

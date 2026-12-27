@@ -1843,6 +1843,22 @@ textarea::placeholder {
   line-height: 1.55;
 }
 
+.app-dialog input[type="file"] {
+  height: auto;
+  padding: 10px 12px;
+}
+
+.dialog-status {
+  margin: 2px 0 0;
+  color: #8fe0b6;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dialog-status.is-error {
+  color: #ff9eae;
+}
+
 .app-dialog textarea {
   min-height: 100px;
   padding: 10px 12px;

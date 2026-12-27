@@ -127,6 +127,9 @@
             <button class="sidebar-nav-item is-selected" id="friends-button" type="button">
               <span class="nav-icon">♙</span><span>Friends</span>
             </button>
+            <button class="sidebar-nav-item" id="import-base44" type="button">
+              <span class="nav-icon">↓</span><span>Import archive</span>
+            </button>
             <button class="sidebar-nav-item" id="owner-button" type="button" hidden>
               <span class="nav-icon">⚙</span><span>Owner console</span>
             </button>
@@ -332,6 +335,19 @@
         <textarea id="edit-message" maxlength="2000" required rows="4"></textarea>
         <p class="dialog-error" id="edit-error" role="alert" hidden></p>
         <button class="primary-button" type="submit" id="save-edit">Save changes</button>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="base44-import-dialog" aria-labelledby="base44-import-title">
+      <form id="base44-import-form">
+        <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        <span class="dialog-icon">↓</span>
+        <h2 id="base44-import-title">Import a Base44 archive</h2>
+        <p>Choose the ZIP export. It adds servers and channels without replacing existing Huddle data. Imported servers will belong to your account. Base44 member and friend IDs cannot be matched safely to Huddle accounts, so those records are not imported.</p>
+        <label for="base44-import-file">Base44 ZIP archive</label>
+        <input id="base44-import-file" type="file" accept=".zip,application/zip" required />
+        <p class="dialog-status" id="base44-import-message" role="status" hidden></p>
+        <button class="primary-button" type="submit" id="base44-import-submit">Import servers and channels</button>
       </form>
     </dialog>
 

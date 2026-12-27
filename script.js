@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { importBase44Data, parseBase44Archive } from "./base44-import.mjs";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -50,6 +51,12 @@ const el = {
   dmEmpty: $("#dm-empty"),
   friendsButton: $("#friends-button"),
   ownerButton: $("#owner-button"),
+  base44ImportButton: $("#import-base44"),
+  base44ImportDialog: $("#base44-import-dialog"),
+  base44ImportForm: $("#base44-import-form"),
+  base44ImportFile: $("#base44-import-file"),
+  base44ImportMessage: $("#base44-import-message"),
+  base44ImportSubmit: $("#base44-import-submit"),
   ownerView: $("#owner-view"),
   ownerMessage: $("#owner-message"),
   ownerRefresh: $("#owner-refresh"),
@@ -1398,6 +1405,39 @@ async function createServer(event) {
   }
 }
 
+async function importBase44Archive(event) {
+  event.preventDefault();
+  el.base44ImportMessage.hidden = true;
+  el.base44ImportMessage.classList.remove("is-error");
+  const file = el.base44ImportFile.files?.[0];
+  setBusy(el.base44ImportSubmit, true, "Importing…");
+  try {
+    const archive = await parseBase44Archive(file);
+    if (!archive.networks.length) throw new Error("This archive contains no networks to import.");
+    const result = await importBase44Data(supabase, session.user.id, archive);
+    await loadServers();
+    el.base44ImportMessage.textContent =
+      `Added ${result.createdServers} server${result.createdServers === 1 ? "" : "s"} and ${result.importedChannels} channel${result.importedChannels === 1 ? "" : "s"}. ` +
+      `${result.reusedServers} previously imported server${result.reusedServers === 1 ? " was" : "s were"} reused; ${result.skippedChannels} channel${result.skippedChannels === 1 ? " was" : "s were"} skipped. ` +
+      "Members, friends, and messages were not imported because their account IDs are from Base44.";
+    el.base44ImportMessage.hidden = false;
+    showToast("Base44 archive imported.");
+  } catch (error) {
+    if (error.message?.startsWith("Import paused")) {
+      try {
+        await loadServers();
+      } catch (refreshError) {
+        console.error("Could not refresh servers after a partial import:", refreshError);
+      }
+    }
+    el.base44ImportMessage.textContent = error.message || "The archive could not be imported.";
+    el.base44ImportMessage.classList.add("is-error");
+    el.base44ImportMessage.hidden = false;
+  } finally {
+    setBusy(el.base44ImportSubmit, false, "Importing…");
+  }
+}
+
 async function createChannel(event) {
   event.preventDefault();
   setDialogError(el.channelError, "");
@@ -1896,6 +1936,11 @@ function bindEvents() {
   el.signOut.addEventListener("click", signOut);
   el.friendsButton.addEventListener("click", showFriends);
   el.ownerButton.addEventListener("click", showOwnerConsole);
+  el.base44ImportButton.addEventListener("click", () => {
+    el.base44ImportMessage.hidden = true;
+    el.base44ImportDialog.showModal();
+  });
+  el.base44ImportForm.addEventListener("submit", importBase44Archive);
   $("#home-button").addEventListener("click", showFriends);
   el.ownerRefresh.addEventListener("click", async () => {
     await Promise.all([loadOwnerUsers(true), loadOwnerServers()]);
