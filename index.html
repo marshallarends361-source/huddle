@@ -127,6 +127,9 @@
             <button class="sidebar-nav-item is-selected" id="friends-button" type="button">
               <span class="nav-icon">♙</span><span>Friends</span>
             </button>
+            <button class="sidebar-nav-item" id="owner-button" type="button" hidden>
+              <span class="nav-icon">⚙</span><span>Owner console</span>
+            </button>
           </nav>
           <div class="channel-section" id="server-section" hidden>
             <div class="section-heading"><span>TEXT &amp; VOICE CHANNELS</span><button class="icon-button" id="new-channel" type="button" aria-label="Create channel" title="Create channel">+</button></div>
@@ -175,6 +178,25 @@
         </header>
 
         <div class="connection-banner" id="connection-banner" role="status" hidden></div>
+
+        <section class="owner-view" id="owner-view" hidden>
+          <div class="owner-content">
+            <div class="owner-heading">
+              <div><p class="eyebrow">HUDDLE ADMINISTRATION</p><h2>Owner console</h2><p>Manage accounts, badges, and server access.</p></div>
+              <button class="secondary-button" id="owner-refresh" type="button">Refresh</button>
+            </div>
+            <p class="owner-message" id="owner-message" role="status" hidden></p>
+            <section class="owner-section">
+              <div class="owner-section-heading"><div><h3>Accounts</h3><p id="owner-user-count">Loading accounts…</p></div><input id="owner-user-search" type="search" placeholder="Search users" aria-label="Search accounts" /></div>
+              <div class="owner-user-list" id="owner-user-list"></div>
+              <button class="secondary-button owner-load-more" id="owner-load-more" type="button" hidden>Load more accounts</button>
+            </section>
+            <section class="owner-section">
+              <div class="owner-section-heading"><div><h3>Servers</h3><p>Join a server as the owner to inspect it.</p></div></div>
+              <div class="owner-server-list" id="owner-server-list"></div>
+            </section>
+          </div>
+        </section>
 
         <section class="chat-view" id="chat-view" hidden>
           <div class="server-empty-state" id="server-empty" hidden>

@@ -5,6 +5,23 @@ create table if not exists public.huddle_profiles (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.huddle_user_badges (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  badge text not null check (badge in ('founder', 'verified', 'supporter', 'moderator')),
+  granted_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  primary key (user_id, badge)
+);
+
+create table if not exists public.huddle_admin_audit (
+  id bigint generated always as identity primary key,
+  actor_id uuid not null references auth.users(id) on delete restrict,
+  action text not null check (action in ('badge_granted', 'badge_removed', 'user_suspended', 'user_banned', 'user_unbanned', 'server_joined', 'server_left')),
+  target_user_id uuid references auth.users(id) on delete set null,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.huddle_servers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 60),
@@ -365,6 +382,8 @@ grant execute on function public.huddle_create_direct_conversation(uuid) to auth
 grant execute on function public.huddle_create_group_conversation(text, uuid[]) to authenticated;
 
 alter table public.huddle_profiles enable row level security;
+alter table public.huddle_user_badges enable row level security;
+alter table public.huddle_admin_audit enable row level security;
 alter table public.huddle_servers enable row level security;
 alter table public.huddle_server_members enable row level security;
 alter table public.huddle_channels enable row level security;
@@ -376,6 +395,8 @@ alter table public.huddle_messages enable row level security;
 
 grant select on public.huddle_profiles to authenticated;
 grant update (username, display_name) on public.huddle_profiles to authenticated;
+grant select (user_id, badge) on public.huddle_user_badges to authenticated;
+revoke all on public.huddle_admin_audit from anon, authenticated;
 grant select, insert, update, delete on public.huddle_servers to authenticated;
 grant select, insert, update on public.huddle_server_members to authenticated;
 grant select, insert, update, delete on public.huddle_channels to authenticated;
@@ -395,6 +416,10 @@ create policy huddle_profiles_read on public.huddle_profiles
 drop policy if exists huddle_profiles_update_self on public.huddle_profiles;
 create policy huddle_profiles_update_self on public.huddle_profiles
   for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+drop policy if exists huddle_user_badges_read on public.huddle_user_badges;
+create policy huddle_user_badges_read on public.huddle_user_badges
+  for select to authenticated using (true);
 
 drop policy if exists huddle_servers_read_member on public.huddle_servers;
 create policy huddle_servers_read_member on public.huddle_servers

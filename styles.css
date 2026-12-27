@@ -1551,6 +1551,220 @@ textarea::placeholder {
   background: #9a83ff;
 }
 
+.owner-view {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.owner-content {
+  width: min(1120px, 100%);
+  padding: 30px clamp(15px, 3vw, 36px);
+  margin: 0 auto;
+}
+
+.owner-heading,
+.owner-section-heading,
+.owner-user-row,
+.owner-server-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.owner-heading {
+  margin-bottom: 25px;
+}
+
+.owner-heading .eyebrow {
+  font-size: 9px;
+}
+
+.owner-heading h2 {
+  margin: 7px 0 4px;
+  font-size: 25px;
+  letter-spacing: -.7px;
+}
+
+.owner-heading p:last-child,
+.owner-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.owner-section {
+  padding: 17px;
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .018);
+}
+
+.owner-section-heading {
+  margin-bottom: 12px;
+}
+
+.owner-section-heading h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.owner-section-heading input,
+.owner-user-row select {
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid #3b3944;
+  border-radius: 7px;
+  background: #191920;
+  color: var(--text);
+  font-size: 10px;
+}
+
+.owner-section-heading input {
+  width: min(270px, 45%);
+}
+
+.owner-message {
+  padding: 11px 13px;
+  margin: 0 0 16px;
+  border: 1px solid rgba(86, 200, 145, .24);
+  border-radius: 8px;
+  background: rgba(86, 200, 145, .08);
+  color: #a7edc8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.owner-message.is-error {
+  border-color: rgba(239, 100, 120, .24);
+  background: rgba(239, 100, 120, .08);
+  color: #ffb2bf;
+}
+
+.owner-user-list,
+.owner-server-list {
+  display: grid;
+}
+
+.owner-user-row,
+.owner-server-row {
+  min-width: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+
+.owner-user-identity {
+  min-width: 130px;
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+
+.owner-user-identity strong,
+.owner-server-row strong {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-user-identity small {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-badges {
+  max-width: 150px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.user-badge {
+  padding: 2px 6px;
+  border: 1px solid rgba(162, 141, 255, .28);
+  border-radius: 999px;
+  background: rgba(138, 114, 245, .12);
+  color: #c7baff;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.owner-user-actions,
+.owner-badge-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.owner-user-actions button,
+.owner-badge-actions button,
+.owner-server-row button,
+.owner-load-more {
+  min-height: 31px;
+  padding: 0 8px;
+  border: 1px solid #3b3944;
+  border-radius: 7px;
+  background: #24232c;
+  color: #d8d5df;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.owner-user-actions button:hover,
+.owner-badge-actions button:hover,
+.owner-server-row button:hover,
+.owner-load-more:hover {
+  border-color: #6f5dc3;
+  color: #fff;
+}
+
+.owner-user-actions button.danger {
+  color: #ffadb9;
+}
+
+.owner-user-actions select {
+  width: 84px;
+}
+
+.owner-badge-actions select {
+  width: 100px;
+}
+
+.owner-status {
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgba(86, 200, 145, .1);
+  color: #8de0b5;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.owner-status.is-banned {
+  background: rgba(239, 100, 120, .12);
+  color: #ffadb9;
+}
+
+.owner-server-row > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-load-more {
+  margin-top: 12px;
+}
+
 .friend-feedback {
   padding: 10px 11px;
   margin: 12px 0;
@@ -2080,6 +2294,37 @@ textarea::placeholder {
 
   .friends-content {
     padding: 25px 13px;
+  }
+
+  .owner-content {
+    padding: 20px 11px;
+  }
+
+  .owner-section {
+    padding: 12px;
+  }
+
+  .owner-section-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .owner-section-heading input {
+    width: 100%;
+  }
+
+  .owner-user-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .owner-user-identity {
+    flex: 1 1 100%;
+  }
+
+  .owner-user-actions,
+  .owner-badge-actions {
+    flex-wrap: wrap;
   }
 
   .call-dialog {

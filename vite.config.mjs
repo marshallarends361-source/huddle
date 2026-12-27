@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const apiHandlers = new Map([
   ["/api/config", require("./api/config.js")],
   ["/api/livekit-token", require("./api/livekit-token.js")],
+  ["/api/owner", require("./api/owner.js")],
 ]);
 
 export default defineConfig({

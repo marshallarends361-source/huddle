@@ -2,6 +2,12 @@ import { createClient } from "@supabase/supabase-js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const BADGE_LABELS = {
+  founder: "Founder",
+  verified: "Verified",
+  supporter: "Supporter",
+  moderator: "Moderator",
+};
 
 const el = {
   startup: $("#startup"),
@@ -43,6 +49,15 @@ const el = {
   dmList: $("#dm-list"),
   dmEmpty: $("#dm-empty"),
   friendsButton: $("#friends-button"),
+  ownerButton: $("#owner-button"),
+  ownerView: $("#owner-view"),
+  ownerMessage: $("#owner-message"),
+  ownerRefresh: $("#owner-refresh"),
+  ownerUserSearch: $("#owner-user-search"),
+  ownerUserCount: $("#owner-user-count"),
+  ownerUserList: $("#owner-user-list"),
+  ownerLoadMore: $("#owner-load-more"),
+  ownerServerList: $("#owner-server-list"),
   userAvatar: $("#user-avatar"),
   userName: $("#user-name"),
   userEmail: $("#user-email"),
@@ -130,8 +145,15 @@ let currentConversation = null;
 let conversationProfiles = new Map();
 let friendships = [];
 let profiles = new Map();
+let userBadges = new Map();
 let onlineUsers = new Set();
 let activeFriendTab = "online";
+let ownerAccess = false;
+let ownerReady = false;
+let ownerUsers = [];
+let ownerPage = 0;
+let ownerHasMore = false;
+let ownerLoading = false;
 let messages = [];
 let messageSubscription = null;
 let workspaceSubscription = null;
@@ -193,6 +215,34 @@ function friendlyError(error) {
   if (error.code === "23503") return "That item no longer exists. Refresh and try again.";
   if (error.code === "42501" || error.code === "PGRST301") return "You don't have permission to do that.";
   return error.message || "Something went wrong. Please try again.";
+}
+
+async function loadUserBadges(userIds) {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return;
+  for (const id of ids) userBadges.set(id, []);
+  const { data, error } = await supabase
+    .from("huddle_user_badges")
+    .select("user_id, badge")
+    .in("user_id", ids);
+  if (error) {
+    console.error("Could not load Huddle badges:", error.message);
+    return;
+  }
+  for (const row of data || []) {
+    const badges = userBadges.get(row.user_id) || [];
+    badges.push(row.badge);
+    userBadges.set(row.user_id, badges);
+  }
+}
+
+function appendUserBadges(container, userId) {
+  for (const badge of userBadges.get(userId) || []) {
+    const pill = document.createElement("span");
+    pill.className = "user-badge";
+    pill.textContent = BADGE_LABELS[badge] || badge;
+    container.append(pill);
+  }
 }
 
 function setBusy(button, busy, label) {
@@ -302,6 +352,15 @@ async function handleSession(nextSession) {
   channels = [];
   messages = [];
   if (!nextSession) {
+    ownerAccess = false;
+    ownerReady = false;
+    ownerUsers = [];
+    ownerPage = 0;
+    ownerHasMore = false;
+    userBadges = new Map();
+    el.ownerButton.hidden = true;
+    el.ownerButton.classList.remove("is-selected");
+    el.ownerView.hidden = true;
     await leaveCall();
     el.appView.hidden = true;
     el.authView.hidden = false;
@@ -315,6 +374,7 @@ async function handleSession(nextSession) {
   activeView = "friends";
   setConnection("Connecting");
   try {
+    await refreshOwnerAccess();
     await Promise.all([loadServers(), loadConversations(), loadFriendships()]);
     subscribeToWorkspace();
     subscribeToPresence();
@@ -517,6 +577,8 @@ async function selectServer(server) {
   currentConversation = null;
   currentChannel = null;
   activeView = "channel";
+  el.ownerView.hidden = true;
+  el.ownerButton.classList.remove("is-selected");
   closeSidebar();
   renderServers();
   el.headerTools.hidden = false;
@@ -577,6 +639,8 @@ async function selectChannel(channel) {
   currentChannel = channel;
   currentConversation = null;
   activeView = "channel";
+  el.ownerView.hidden = true;
+  el.ownerButton.classList.remove("is-selected");
   el.headerTools.hidden = false;
   el.serverSection.hidden = false;
   el.workspaceName.textContent = currentServer?.name || "Server";
@@ -633,6 +697,7 @@ async function loadConversations() {
         if (profile) list.push(profile);
         conversationProfiles.set(member.conversation_id, list);
       }
+      await loadUserBadges(userIds);
     }
   }
   renderConversations();
@@ -668,6 +733,8 @@ async function selectConversation(conversation) {
   currentConversation = conversation;
   currentChannel = null;
   activeView = "conversation";
+  el.ownerView.hidden = true;
+  el.ownerButton.classList.remove("is-selected");
   el.headerTools.hidden = false;
   el.serverSection.hidden = true;
   el.workspaceName.textContent = "Direct messages";
@@ -698,6 +765,8 @@ async function showFriends() {
   activeView = "friends";
   currentChannel = null;
   currentConversation = null;
+  el.ownerView.hidden = true;
+  el.ownerButton.classList.remove("is-selected");
   closeSidebar();
   renderConversations();
   renderServers();
@@ -716,6 +785,271 @@ async function showFriends() {
     renderFriends();
   } catch (error) {
     setFriendFeedback(`Could not load friends: ${friendlyError(error)}`, true);
+  }
+}
+
+async function ownerRequest(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method: options.method || "GET",
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    });
+  } catch {
+    throw new Error("The owner service could not be reached. Check the Vercel deployment and try again.");
+  }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw Object.assign(new Error(result.error || "The owner request failed."), { status: response.status });
+  }
+  return result;
+}
+
+function setOwnerMessage(message, isError = true) {
+  el.ownerMessage.textContent = message;
+  el.ownerMessage.classList.toggle("is-error", isError);
+  el.ownerMessage.hidden = !message;
+}
+
+async function refreshOwnerAccess() {
+  ownerAccess = false;
+  ownerReady = false;
+  el.ownerButton.hidden = true;
+  try {
+    const result = await ownerRequest("/api/owner?action=identity");
+    ownerAccess = result.isOwner === true;
+    ownerReady = result.ready === true;
+    el.ownerButton.hidden = !ownerAccess;
+    if (ownerAccess && !ownerReady) {
+      setOwnerMessage("Owner tools need SUPABASE_SERVICE_ROLE_KEY added to Vercel before they can manage accounts.");
+    }
+  } catch (error) {
+    if (error.status !== 403) console.error("Could not verify Huddle owner access:", error.message);
+  }
+}
+
+async function showOwnerConsole() {
+  if (!ownerAccess) return;
+  activeView = "owner";
+  closeSidebar();
+  el.ownerButton.classList.add("is-selected");
+  el.friendsButton.classList.remove("is-selected");
+  el.ownerView.hidden = false;
+  el.chatView.hidden = true;
+  el.friendsView.hidden = true;
+  el.headerTools.hidden = true;
+  el.serverSection.hidden = true;
+  $("#invite-members").hidden = true;
+  el.workspaceName.textContent = "Owner console";
+  el.workspaceSubtitle.textContent = "Platform administration";
+  el.workspaceAvatar.textContent = "✳";
+  setHeader("Owner console", "Manage Huddle accounts, badges, and server access.", "⚙");
+  if (!ownerReady) {
+    setOwnerMessage("Add SUPABASE_SERVICE_ROLE_KEY to Vercel as a server-only environment variable, then redeploy.");
+    return;
+  }
+  setOwnerMessage("");
+  await Promise.all([loadOwnerUsers(true), loadOwnerServers()]);
+}
+
+async function loadOwnerUsers(reset = false) {
+  if (!ownerReady || ownerLoading) return;
+  if (reset) {
+    ownerPage = 0;
+    ownerHasMore = false;
+    ownerUsers = [];
+  }
+  ownerLoading = true;
+  el.ownerLoadMore.disabled = true;
+  try {
+    const page = ownerPage + 1;
+    const result = await ownerRequest(`/api/owner?action=users&page=${page}`);
+    ownerUsers.push(...result.users);
+    ownerPage = result.page;
+    ownerHasMore = result.hasMore;
+    el.ownerLoadMore.hidden = !ownerHasMore;
+    el.ownerUserCount.textContent = `${ownerUsers.length} account${ownerUsers.length === 1 ? "" : "s"} loaded`;
+    renderOwnerUsers();
+  } catch (error) {
+    setOwnerMessage(error.message);
+  } finally {
+    ownerLoading = false;
+    el.ownerLoadMore.disabled = false;
+  }
+}
+
+async function loadOwnerServers() {
+  if (!ownerReady) return;
+  try {
+    const result = await ownerRequest("/api/owner?action=servers");
+    renderOwnerServers(result.servers || []);
+  } catch (error) {
+    setOwnerMessage(error.message);
+  }
+}
+
+function renderOwnerUsers() {
+  const search = el.ownerUserSearch.value.trim().toLowerCase();
+  const visibleUsers = ownerUsers.filter((user) => {
+    const name = user.profile?.display_name || user.profile?.username || "";
+    return `${user.email} ${name} ${user.profile?.username || ""}`.toLowerCase().includes(search);
+  });
+  el.ownerUserList.replaceChildren();
+  if (!visibleUsers.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-friends";
+    empty.textContent = search ? "No accounts match that search." : "No accounts found.";
+    el.ownerUserList.append(empty);
+    return;
+  }
+
+  for (const user of visibleUsers) {
+    const row = document.createElement("div");
+    row.className = "owner-user-row";
+    row.dataset.userId = user.id;
+    const identity = document.createElement("span");
+    identity.className = "owner-user-identity";
+    const name = document.createElement("strong");
+    name.textContent = user.profile?.display_name || user.profile?.username || user.email || "Huddle member";
+    const email = document.createElement("small");
+    email.textContent = user.email || "No email";
+    identity.append(name, email);
+
+    const badges = document.createElement("span");
+    badges.className = "owner-badges";
+    for (const badge of user.badges) {
+      const pill = document.createElement("span");
+      pill.className = "user-badge";
+      pill.textContent = BADGE_LABELS[badge] || badge;
+      badges.append(pill);
+    }
+
+    const ownAccount = user.email?.toLowerCase() === session.user.email?.toLowerCase();
+    if (!ownAccount) {
+      const badgeActions = document.createElement("div");
+      badgeActions.className = "owner-badge-actions";
+      const badgeSelect = document.createElement("select");
+      badgeSelect.dataset.badgeSelect = "true";
+      badgeSelect.setAttribute("aria-label", `Choose badge for ${user.email}`);
+      for (const [value, label] of Object.entries(BADGE_LABELS)) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        badgeSelect.append(option);
+      }
+      const grant = ownerActionButton("Give", "grant-badge", { userId: user.id });
+      const remove = ownerActionButton("Remove", "remove-badge", { userId: user.id });
+      badgeActions.append(badgeSelect, grant, remove);
+
+      const actions = document.createElement("div");
+      actions.className = "owner-user-actions";
+      const banned = Boolean(user.bannedUntil && Date.parse(user.bannedUntil) > Date.now());
+      const status = document.createElement("span");
+      status.className = `owner-status${banned ? " is-banned" : ""}`;
+      status.textContent = banned ? "Suspended / banned" : "Active";
+      if (banned) {
+        actions.append(status, ownerActionButton("Restore", "unban", { userId: user.id }));
+      } else {
+        const duration = document.createElement("select");
+        duration.dataset.durationSelect = "true";
+        duration.setAttribute("aria-label", `Suspension duration for ${user.email}`);
+        for (const [value, label] of [["1h", "1 hour"], ["24h", "1 day"], ["168h", "7 days"], ["720h", "30 days"]]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          duration.append(option);
+        }
+        actions.append(
+          status,
+          duration,
+          ownerActionButton("Suspend", "suspend", { userId: user.id }),
+          ownerActionButton("Ban", "ban", { userId: user.id, danger: true }),
+        );
+      }
+      row.append(identity, badges, badgeActions, actions);
+    } else {
+      const status = document.createElement("span");
+      status.className = "owner-status";
+      status.textContent = "Owner";
+      row.append(identity, badges, status);
+    }
+    el.ownerUserList.append(row);
+  }
+}
+
+function renderOwnerServers(serversToRender) {
+  el.ownerServerList.replaceChildren();
+  if (!serversToRender.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-friends";
+    empty.textContent = "No servers have been created yet.";
+    el.ownerServerList.append(empty);
+    return;
+  }
+  for (const server of serversToRender) {
+    const row = document.createElement("div");
+    row.className = "owner-server-row";
+    const name = document.createElement("strong");
+    name.textContent = server.name;
+    const created = document.createElement("span");
+    created.textContent = `Created ${new Date(server.created_at).toLocaleDateString()}`;
+    const action = server.joined ? "leave-server" : "join-server";
+    const label = !server.joined
+      ? "Join to inspect"
+      : server.membershipRole === "owner"
+        ? "Owned"
+        : "Leave";
+    const button = ownerActionButton(label, action, { serverId: server.id });
+    button.disabled = server.membershipRole === "owner";
+    row.append(name, created, button);
+    el.ownerServerList.append(row);
+  }
+}
+
+async function handleOwnerAction(button) {
+  const action = button.dataset.ownerAction;
+  const targetRow = button.closest(".owner-user-row");
+  const targetUserId = button.dataset.targetUserId || targetRow?.dataset.userId;
+  const badge = targetRow?.querySelector("[data-badge-select]")?.value;
+  const duration = targetRow?.querySelector("[data-duration-select]")?.value;
+  const serverId = button.dataset.serverId;
+  if (action === "suspend" || action === "ban" || action === "unban") {
+    const user = ownerUsers.find((item) => item.id === targetUserId);
+    const description = action === "suspend"
+      ? `Suspend ${user?.email} for ${duration}?`
+      : action === "ban"
+        ? `Ban ${user?.email}? This blocks sign-in for a very long time.`
+        : `Restore access for ${user?.email}?`;
+    if (!window.confirm(description)) return;
+  }
+  setBusy(button, true, "Working…");
+  setOwnerMessage("");
+  try {
+    const request = action === "join-server" || action === "leave-server"
+      ? { action, serverId }
+      : { action, targetUserId, badge, duration };
+    await ownerRequest("/api/owner", { method: "POST", body: request });
+    if (action === "join-server" || action === "leave-server") {
+      setOwnerMessage(action === "join-server"
+        ? "You joined the server. Select it from the server list to inspect it."
+        : "You left the server.", false);
+      await Promise.all([loadServers(), loadOwnerServers()]);
+    } else {
+      setOwnerMessage(action === "grant-badge" ? "Badge added." : action === "remove-badge" ? "Badge removed." : "Account access updated.", false);
+      await loadOwnerUsers(true);
+      await loadUserBadges([targetUserId]);
+      renderFriends();
+      renderMessages();
+    }
+  } catch (error) {
+    setOwnerMessage(error.message);
+  } finally {
+    setBusy(button, false, "Working…");
   }
 }
 
@@ -738,6 +1072,7 @@ async function loadFriendships() {
     if (profileError) throw profileError;
     profiles = new Map((friendProfiles || []).map((profile) => [profile.id, profile]));
   }
+  await loadUserBadges(otherIds);
 }
 
 function setFriendFeedback(message, isError = false) {
@@ -814,6 +1149,7 @@ function createFriendRow(profile, online) {
   copy.className = "friend-copy";
   const name = document.createElement("strong");
   name.textContent = profile?.display_name || profile?.username || "Huddle member";
+  appendUserBadges(name, profile?.id);
   const handle = document.createElement("small");
   handle.textContent = profile?.username ? `@${profile.username}${online ? " · Online" : ""}` : online ? "Online" : "Huddle member";
   copy.append(name, handle);
@@ -828,6 +1164,17 @@ function actionButton(label, action, id, kind = "") {
   button.dataset.action = action;
   button.dataset.id = id;
   if (kind) button.classList.add(kind);
+  return button;
+}
+
+function ownerActionButton(label, action, attributes = {}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.dataset.ownerAction = action;
+  if (attributes.userId) button.dataset.targetUserId = attributes.userId;
+  if (attributes.serverId) button.dataset.serverId = attributes.serverId;
+  if (attributes.danger) button.classList.add("danger");
   return button;
 }
 
@@ -1142,6 +1489,7 @@ async function loadMessages(target) {
       for (const author of authors || []) profiles.set(author.id, author);
     }
   }
+  await loadUserBadges([...authorIds, session.user.id]);
   renderMessages();
   el.messageScroll.scrollTop = el.messageScroll.scrollHeight;
 }
@@ -1228,6 +1576,7 @@ function createMessageNode(message) {
   const author = document.createElement("span");
   author.className = "message-author";
   author.textContent = ownMessage ? displayName(session.user) : profile?.display_name || profile?.username || "Huddle member";
+  appendUserBadges(author, message.author_id);
   const time = document.createElement("time");
   time.className = "message-time";
   time.dateTime = message.created_at;
@@ -1546,7 +1895,21 @@ function bindEvents() {
   el.googleAuth.addEventListener("click", startGoogleAuth);
   el.signOut.addEventListener("click", signOut);
   el.friendsButton.addEventListener("click", showFriends);
+  el.ownerButton.addEventListener("click", showOwnerConsole);
   $("#home-button").addEventListener("click", showFriends);
+  el.ownerRefresh.addEventListener("click", async () => {
+    await Promise.all([loadOwnerUsers(true), loadOwnerServers()]);
+  });
+  el.ownerUserSearch.addEventListener("input", renderOwnerUsers);
+  el.ownerLoadMore.addEventListener("click", () => loadOwnerUsers());
+  el.ownerUserList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-owner-action]");
+    if (button) handleOwnerAction(button);
+  });
+  el.ownerServerList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-owner-action]");
+    if (button) handleOwnerAction(button);
+  });
   $("#create-server").addEventListener("click", () => el.serverDialog.showModal());
   $("#empty-create-server").addEventListener("click", () => el.serverDialog.showModal());
   $("#join-server").addEventListener("click", () => el.joinDialog.showModal());
