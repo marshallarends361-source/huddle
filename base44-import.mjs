@@ -138,6 +138,24 @@ function importedChannelName(value) {
     .slice(0, 30);
 }
 
+function importedText(value, maxLength, fallback = "") {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : fallback;
+}
+
+function importedImageUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function importedInteger(value, max = 100000) {
+  return Number.isInteger(value) && value >= 0 ? Math.min(value, max) : 0;
+}
+
 export function planBase44Import({ networks, channels }) {
   if (!Array.isArray(networks) || !Array.isArray(channels)) {
     throw new Error("The archive must include network and channel lists.");
@@ -155,7 +173,18 @@ export function planBase44Import({ networks, channels }) {
     if (name.length < 2 || name.length > 60) throw new Error(`Network ${network.id} has an invalid name.`);
     if (ids.has(network.id)) throw new Error(`The archive repeats network ${network.id}.`);
     ids.add(network.id);
-    return { sourceId: network.id.toLowerCase(), name };
+    return {
+      sourceId: network.id.toLowerCase(),
+      name,
+      description: importedText(network.description, 2000),
+      category: importedText(network.category, 40, "community") || "community",
+      visibility: network.visibility === "public" ? "public" : "private",
+      iconUrl: importedImageUrl(network.icon_url),
+      bannerUrl: importedImageUrl(network.banner_url),
+      features: Array.isArray(network.features)
+        ? network.features.filter((feature) => typeof feature === "string").map((feature) => feature.trim().slice(0, 60)).filter(Boolean).slice(0, 12)
+        : [],
+    };
   });
 
   const networkIds = new Set(normalizedNetworks.map((network) => network.sourceId));
@@ -175,10 +204,22 @@ export function planBase44Import({ networks, channels }) {
       continue;
     }
     seenChannels.add(key);
+    const channelType = ["text", "voice", "video", "announcement", "flash"].includes(
+      String(channel.type || "").toLowerCase(),
+    ) ? String(channel.type).toLowerCase() : "text";
     normalizedChannels.push({
       sourceNetworkId: networkId,
       name,
-      kind: ["voice", "video"].includes(String(channel.type || "").toLowerCase()) ? "voice" : "text",
+      kind: ["voice", "video"].includes(channelType) ? "voice" : "text",
+      channelType,
+      category: importedText(channel.category, 50)
+        || (["voice", "video"].includes(channelType) ? "Voice Channels" : "Text Channels"),
+      description: importedText(channel.description, 1000),
+      sortOrder: importedInteger(channel.position),
+      isPrivate: channel.is_private === true,
+      isNsfw: channel.is_nsfw === true,
+      slowmodeSeconds: importedInteger(channel.slowmode_seconds),
+      autoDeleteHours: importedInteger(channel.auto_delete_hours),
     });
   }
 
@@ -223,7 +264,17 @@ export async function importBase44Data(client, userId, archive) {
       } else {
         const { data: server, error: insertError } = await client
           .from("huddle_servers")
-          .insert({ name: network.name, owner_id: userId, invite_code: inviteCode })
+          .insert({
+            name: network.name,
+            description: network.description,
+            category: network.category,
+            visibility: network.visibility,
+            icon_url: network.iconUrl,
+            banner_url: network.bannerUrl,
+            features: network.features,
+            owner_id: userId,
+            invite_code: inviteCode,
+          })
           .select("id")
           .single();
         if (insertError) throw insertError;
@@ -239,6 +290,14 @@ export async function importBase44Data(client, userId, archive) {
             server_id: serverId,
             name: channel.name,
             kind: channel.kind,
+            channel_type: channel.channelType,
+            category: channel.category,
+            description: channel.description,
+            sort_order: channel.sortOrder,
+            is_private: channel.isPrivate,
+            is_nsfw: channel.isNsfw,
+            slowmode_seconds: channel.slowmodeSeconds,
+            auto_delete_hours: channel.autoDeleteHours,
             created_by: userId,
           })), { onConflict: "server_id,name", ignoreDuplicates: true })
           .select("id");

@@ -80,12 +80,93 @@ test("plans safe server and channel imports, skipping orphaned and duplicate cha
   });
 
   assert.deepEqual(plan, {
-    networks: [{ sourceId, name: "Lightning" }],
+    networks: [{
+      sourceId,
+      name: "Lightning",
+      description: "",
+      category: "community",
+      visibility: "private",
+      iconUrl: null,
+      bannerUrl: null,
+      features: [],
+    }],
     channels: [
-      { sourceNetworkId: sourceId, name: "general", kind: "text" },
-      { sourceNetworkId: sourceId, name: "voice-room", kind: "voice" },
+      {
+        sourceNetworkId: sourceId,
+        name: "general",
+        kind: "text",
+        channelType: "text",
+        category: "Text Channels",
+        description: "",
+        sortOrder: 0,
+        isPrivate: false,
+        isNsfw: false,
+        slowmodeSeconds: 0,
+        autoDeleteHours: 0,
+      },
+      {
+        sourceNetworkId: sourceId,
+        name: "voice-room",
+        kind: "voice",
+        channelType: "video",
+        category: "Voice Channels",
+        description: "",
+        sortOrder: 0,
+        isPrivate: false,
+        isNsfw: false,
+        slowmodeSeconds: 0,
+        autoDeleteHours: 0,
+      },
     ],
     skippedChannels: 2,
+  });
+});
+
+test("preserves safe Lightning metadata without trusting imported verification flags", () => {
+  const sourceId = "c".repeat(24);
+  const plan = planBase44Import({
+    networks: [{
+      id: sourceId,
+      name: "Lightning HQ",
+      description: "Community hub",
+      category: "technology",
+      visibility: "public",
+      icon_url: "https://example.com/icon.png",
+      banner_url: "javascript:alert(1)",
+      is_verified: true,
+      features: ["Voice", 5, "Events"],
+    }],
+    channels: [{
+      network_id: sourceId,
+      name: "announcements",
+      type: "announcement",
+      category: "Updates",
+      description: "Official news",
+      position: 4,
+      is_private: true,
+      is_nsfw: false,
+      slowmode_seconds: 10,
+      auto_delete_hours: 48,
+    }],
+  });
+
+  assert.equal(plan.networks[0].visibility, "public");
+  assert.equal(plan.networks[0].iconUrl, "https://example.com/icon.png");
+  assert.equal(plan.networks[0].bannerUrl, null);
+  assert.equal(plan.networks[0].isVerified, undefined);
+  assert.deepEqual(plan.networks[0].features, ["Voice", "Events"]);
+  assert.deepEqual(plan.channels[0], {
+    sourceNetworkId: sourceId,
+    name: "announcements",
+    kind: "text",
+    channelType: "announcement",
+    category: "Updates",
+    description: "Official news",
+    sortOrder: 4,
+    isPrivate: true,
+    isNsfw: false,
+    slowmodeSeconds: 10,
+    autoDeleteHours: 48,
   });
 });
 

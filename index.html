@@ -3,32 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101b1a" />
-    <meta name="description" content="A calm, real-time space for your team to talk." />
+    <meta name="theme-color" content="#111317" />
+    <meta name="description" content="Find your people and build your Lightning network." />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="/icon-192.png" />
     <link rel="stylesheet" href="/styles.css" />
-    <title>Huddle — team chat</title>
+    <title>Lightning — community networks</title>
   </head>
   <body>
     <div class="startup" id="startup">
-      <span class="brand-mark" aria-hidden="true">h</span>
-      <p>Connecting to Huddle…</p>
+      <span class="brand-mark" aria-hidden="true">⚡</span>
+      <p>Connecting to Lightning…</p>
     </div>
 
     <main id="auth-view" class="auth-view" hidden>
       <section class="auth-story">
-        <a class="brand" href="/" aria-label="Huddle home">
-          <span class="brand-mark" aria-hidden="true">h</span>
-          <span>huddle</span>
+        <a class="brand" href="/" aria-label="Lightning home">
+          <span class="brand-mark" aria-hidden="true">⚡</span>
+          <span>lightning</span>
         </a>
         <div class="story-copy">
-          <span class="eyebrow">A little closer, wherever you are</span>
-          <h1>Good conversations<br />make great things.</h1>
-          <p>A simple, welcoming space for your team to share ideas and keep the work moving.</p>
+          <span class="eyebrow">Find your people. Build your network.</span>
+          <h1>Good communities<br />move together.</h1>
+          <p>Join the conversations, creators, and communities that make Lightning feel like home.</p>
           <div class="story-note">
             <span class="presence-dot"></span>
-            <span>Room for everyone to join in.</span>
+            <span>Your next community is one click away.</span>
           </div>
         </div>
         <span class="story-orbit orbit-one" aria-hidden="true"></span>
@@ -39,8 +39,8 @@
       <section class="auth-side" aria-labelledby="auth-title">
         <div class="auth-card">
           <div class="mobile-brand">
-            <span class="brand-mark" aria-hidden="true">h</span>
-            <span>huddle</span>
+            <span class="brand-mark" aria-hidden="true">⚡</span>
+            <span>lightning</span>
           </div>
           <p class="eyebrow" id="auth-eyebrow">YOUR TEAM, TOGETHER</p>
           <h2 id="auth-title">Welcome back</h2>
@@ -92,7 +92,7 @@
             <span>Continue with Google</span>
           </button>
           <p class="auth-footnote" id="auth-footnote">
-            New to Huddle?
+            New to Lightning?
             <button class="text-button" id="auth-switch" type="button">Create an account</button>
           </p>
           <button class="text-button back-to-login" id="back-to-login" type="button" hidden>Back to sign in</button>
@@ -102,21 +102,21 @@
     </main>
 
     <main id="app-view" class="workspace" hidden>
-      <nav class="server-rail" aria-label="Servers">
+      <nav class="server-rail" aria-label="Networks">
         <button class="rail-home" id="home-button" type="button" aria-label="Direct messages" title="Direct messages">
-          <span class="brand-mark" aria-hidden="true">h</span>
+          <span class="brand-mark" aria-hidden="true">⚡</span>
         </button>
         <div class="rail-divider"></div>
         <div class="server-list" id="server-list"></div>
-        <button class="rail-action" id="create-server" type="button" aria-label="Create a server" title="Create a server">+</button>
-        <button class="rail-action join-server-action" id="join-server" type="button" aria-label="Join a server" title="Join a server">↗</button>
+        <button class="rail-action" id="create-server" type="button" aria-label="Create a network" title="Create a network">+</button>
+        <button class="rail-action join-server-action" id="join-server" type="button" aria-label="Join a network" title="Join a network">↗</button>
       </nav>
 
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
-          <a class="brand sidebar-brand" href="/" aria-label="Huddle home">
-            <span class="brand-mark" aria-hidden="true">h</span>
-            <span>huddle</span>
+          <a class="brand sidebar-brand" href="/" aria-label="Lightning home">
+            <span class="brand-mark" aria-hidden="true">⚡</span>
+            <span>lightning</span>
           </a>
           <div class="workspace-label" id="workspace-label">
             <span class="workspace-avatar" id="workspace-avatar" aria-hidden="true">H</span>
@@ -127,6 +127,9 @@
             <button class="sidebar-nav-item is-selected" id="friends-button" type="button">
               <span class="nav-icon">♙</span><span>Friends</span>
             </button>
+            <button class="sidebar-nav-item" id="explore-button" type="button">
+              <span class="nav-icon">⌕</span><span>Explore</span>
+            </button>
             <button class="sidebar-nav-item" id="import-base44" type="button">
               <span class="nav-icon">↓</span><span>Import archive</span>
             </button>
@@ -135,8 +138,8 @@
             </button>
           </nav>
           <div class="channel-section" id="server-section" hidden>
-            <div class="section-heading"><span>TEXT &amp; VOICE CHANNELS</span><button class="icon-button" id="new-channel" type="button" aria-label="Create channel" title="Create channel">+</button></div>
-            <nav class="channel-list" id="channel-list" aria-label="Server channels"></nav>
+            <div class="section-heading"><span>NETWORK CHANNELS</span><button class="icon-button" id="new-channel" type="button" aria-label="Create channel" title="Create channel">+</button></div>
+            <nav class="channel-list" id="channel-list" aria-label="Network channels"></nav>
             <p class="sidebar-empty" id="channel-empty" hidden>No channels yet. Create one to start.</p>
           </div>
           <div class="dm-section">
@@ -185,7 +188,7 @@
         <section class="owner-view" id="owner-view" hidden>
           <div class="owner-content">
             <div class="owner-heading">
-              <div><p class="eyebrow">HUDDLE ADMINISTRATION</p><h2>Owner console</h2><p>Manage accounts, badges, and server access.</p></div>
+              <div><p class="eyebrow">LIGHTNING ADMINISTRATION</p><h2>Owner console</h2><p>Manage accounts, badges, and network access.</p></div>
               <button class="secondary-button" id="owner-refresh" type="button">Refresh</button>
             </div>
             <p class="owner-message" id="owner-message" role="status" hidden></p>
@@ -195,7 +198,7 @@
               <button class="secondary-button owner-load-more" id="owner-load-more" type="button" hidden>Load more accounts</button>
             </section>
             <section class="owner-section">
-              <div class="owner-section-heading"><div><h3>Servers</h3><p>Join a server as the owner to inspect it.</p></div></div>
+              <div class="owner-section-heading"><div><h3>Networks</h3><p>Join a network as the owner to inspect it.</p></div></div>
               <div class="owner-server-list" id="owner-server-list"></div>
             </section>
           </div>
@@ -205,9 +208,9 @@
           <div class="server-empty-state" id="server-empty" hidden>
             <div class="empty-illustration" aria-hidden="true">✳</div>
             <p class="eyebrow">YOUR SPACE, YOUR PEOPLE</p>
-            <h2>Start a Huddle</h2>
-            <p>Create a server for your community or join one with an invite link.</p>
-            <div class="empty-actions"><button class="primary-button" id="empty-create-server" type="button">Create a server</button><button class="secondary-button" id="empty-join-server" type="button">Join a server</button></div>
+            <h2>Find your people</h2>
+            <p>Explore public networks or start a private community of your own.</p>
+            <div class="empty-actions"><button class="primary-button" id="empty-explore-networks" type="button">Explore networks</button><button class="secondary-button" id="empty-create-server" type="button">Create a network</button></div>
           </div>
           <section class="message-scroll" id="message-scroll" aria-label="Conversation">
             <div class="channel-welcome" id="channel-welcome">
@@ -239,7 +242,7 @@
         <section class="friends-view" id="friends-view" hidden>
           <div class="friends-content">
             <div class="friends-heading">
-              <div><p class="eyebrow">YOUR HUDDLE</p><h2>Friends</h2><p>Find a friend or pick up a conversation.</p></div>
+              <div><p class="eyebrow">YOUR LIGHTNING</p><h2>Friends</h2><p>Find a friend or pick up a conversation.</p></div>
               <form class="add-friend-form" id="add-friend-form">
                 <label class="sr-only" for="friend-username">Friend username</label>
                 <span>@</span><input id="friend-username" autocomplete="off" placeholder="Add by username" required />
@@ -256,6 +259,17 @@
             <div class="pending-list" id="pending-list" hidden></div>
           </div>
         </section>
+
+        <section class="explore-view" id="explore-view" hidden>
+          <div class="explore-content">
+            <div class="explore-heading">
+              <div><p class="eyebrow">LIGHTNING NETWORKS</p><h2>Explore</h2><p>Discover public communities and find your next conversation.</p></div>
+              <label class="explore-search" for="explore-search"><span>⌕</span><input id="explore-search" type="search" placeholder="Search networks" aria-label="Search public networks" /></label>
+            </div>
+            <p class="explore-feedback" id="explore-feedback" role="status" hidden></p>
+            <div class="network-grid" id="explore-network-list"></div>
+          </div>
+        </section>
       </section>
     </main>
 
@@ -263,12 +277,18 @@
       <form id="server-form">
         <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
         <span class="dialog-icon">✳</span>
-        <h2 id="server-dialog-title">Create your server</h2>
-        <p>A server is your community’s home. Start with a name; you can customize it later.</p>
-        <label for="server-name">Server name</label>
-        <input id="server-name" name="name" maxlength="60" required placeholder="e.g. Design Club" />
+        <h2 id="server-dialog-title">Create a network</h2>
+        <p>Build a home for your people, projects, and conversations.</p>
+        <label for="server-name">Network name</label>
+        <input id="server-name" name="name" maxlength="60" required placeholder="e.g. Game Dev Universe" />
+        <label for="server-description">About this network <span class="optional-label">optional</span></label>
+        <textarea id="server-description" maxlength="500" rows="3" placeholder="What brings your community together?"></textarea>
+        <label for="server-category">Category</label>
+        <select id="server-category"><option value="gaming">Gaming</option><option value="technology">Technology</option><option value="art">Art &amp; design</option><option value="music">Music</option><option value="social">Social</option><option value="community">Other</option></select>
+        <label for="server-visibility">Visibility</label>
+        <select id="server-visibility"><option value="public">Public — discoverable by everyone</option><option value="private">Private — invite link only</option></select>
         <p class="dialog-error" id="server-error" role="alert" hidden></p>
-        <button class="primary-button" type="submit" id="create-server-button">Create server</button>
+        <button class="primary-button" type="submit" id="create-server-button">Create network</button>
       </form>
     </dialog>
 
@@ -276,12 +296,12 @@
       <form id="join-form">
         <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
         <span class="dialog-icon">↗</span>
-        <h2 id="join-dialog-title">Join a server</h2>
-        <p>Paste an invite link or code to join a community.</p>
+        <h2 id="join-dialog-title">Join a network</h2>
+        <p>Paste a network invite link or code.</p>
         <label for="invite-code">Invite link or code</label>
-        <input id="invite-code" name="invite" required placeholder="huddle.chat/invite/…" />
+        <input id="invite-code" name="invite" required placeholder="lightning.app/invite/…" />
         <p class="dialog-error" id="join-error" role="alert" hidden></p>
-        <button class="primary-button" type="submit" id="join-server-button">Join server</button>
+        <button class="primary-button" type="submit" id="join-server-button">Join network</button>
       </form>
     </dialog>
 
@@ -290,11 +310,13 @@
         <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
         <span class="dialog-icon">#</span>
         <h2 id="channel-dialog-title">Create a channel</h2>
-        <p>Give your server a new place to talk or hang out.</p>
+        <p>Give your network a new place to talk or hang out.</p>
         <label for="channel-name">Channel name</label>
         <input id="channel-name" name="name" maxlength="30" required placeholder="e.g. project-launch" />
+        <label for="channel-category">Category</label>
+        <input id="channel-category" maxlength="50" placeholder="e.g. General or Team meetings" value="General" />
         <label for="channel-kind">Channel type</label>
-        <select id="channel-kind" name="kind"><option value="text">Text</option><option value="voice">Voice &amp; video</option></select>
+        <select id="channel-kind" name="kind"><option value="text">Text</option><option value="voice">Voice</option><option value="video">Video room</option><option value="announcement">Announcement</option><option value="flash">Flash</option></select>
         <p class="dialog-error" id="channel-error" role="alert" hidden></p>
         <button class="primary-button" type="submit" id="create-channel-button">Create channel</button>
       </form>
@@ -319,7 +341,7 @@
         <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
         <span class="dialog-icon">↗</span>
         <h2 id="invite-dialog-title">Invite people</h2>
-        <p>Share this invite code with people you want in your server.</p>
+        <p>Share this invite code with people you want in your network.</p>
         <label for="server-invite-link">Invite link</label>
         <div class="invite-link-row"><input id="server-invite-link" readonly /><button class="secondary-button" id="copy-invite" type="button">Copy</button></div>
         <p class="dialog-error" id="invite-error" role="status" hidden></p>
@@ -343,16 +365,16 @@
         <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
         <span class="dialog-icon">↓</span>
         <h2 id="base44-import-title">Import a Base44 archive</h2>
-        <p>Choose the ZIP export. It adds servers and channels without replacing existing Huddle data. Imported servers will belong to your account. Base44 member and friend IDs cannot be matched safely to Huddle accounts, so those records are not imported.</p>
+        <p>Choose the Lightning ZIP export. It adds networks and channels without replacing existing data. Imported networks will belong to your account. Base44 member and friend IDs cannot be matched safely to Lightning accounts, so those records are not imported.</p>
         <label for="base44-import-file">Base44 ZIP archive</label>
         <input id="base44-import-file" type="file" accept=".zip,application/zip" required />
         <p class="dialog-status" id="base44-import-message" role="status" hidden></p>
-        <button class="primary-button" type="submit" id="base44-import-submit">Import servers and channels</button>
+        <button class="primary-button" type="submit" id="base44-import-submit">Import networks and channels</button>
       </form>
     </dialog>
 
     <dialog class="call-dialog" id="call-dialog" aria-labelledby="call-title">
-      <header class="call-header"><div><p class="eyebrow">HUDDLE CALL</p><h2 id="call-title">Connecting…</h2></div><span class="call-quality" id="call-quality">Secure, real-time audio &amp; video</span></header>
+      <header class="call-header"><div><p class="eyebrow">LIGHTNING CALL</p><h2 id="call-title">Connecting…</h2></div><span class="call-quality" id="call-quality">Secure, real-time audio &amp; video</span></header>
       <div class="call-grid" id="call-grid"></div>
       <div class="audio-mounts" id="audio-mounts"></div>
       <footer class="call-controls">

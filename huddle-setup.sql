@@ -25,11 +25,37 @@ create table if not exists public.huddle_admin_audit (
 create table if not exists public.huddle_servers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 60),
+  description text not null default '',
+  category text not null default 'community',
+  visibility text not null default 'private' check (visibility in ('public', 'private')),
   owner_id uuid not null references auth.users(id) on delete cascade,
   invite_code text not null unique default substring(replace(gen_random_uuid()::text, '-', '') from 1 for 12),
   icon_url text,
+  banner_url text,
+  is_verified boolean not null default false,
+  features jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+
+alter table public.huddle_servers add column if not exists description text not null default '';
+alter table public.huddle_servers add column if not exists category text not null default 'community';
+alter table public.huddle_servers add column if not exists visibility text not null default 'private';
+alter table public.huddle_servers add column if not exists banner_url text;
+alter table public.huddle_servers add column if not exists is_verified boolean not null default false;
+alter table public.huddle_servers add column if not exists features jsonb not null default '[]'::jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.huddle_servers'::regclass
+      and conname = 'huddle_servers_visibility_check'
+  ) then
+    alter table public.huddle_servers
+      add constraint huddle_servers_visibility_check check (visibility in ('public', 'private'));
+  end if;
+end;
+$$;
 
 create table if not exists public.huddle_server_members (
   server_id uuid not null references public.huddle_servers(id) on delete cascade,
@@ -44,11 +70,55 @@ create table if not exists public.huddle_channels (
   server_id uuid not null references public.huddle_servers(id) on delete cascade,
   name text not null check (name ~ '^[a-z0-9][a-z0-9_-]{0,29}$'),
   kind text not null default 'text' check (kind in ('text', 'voice')),
+  channel_type text not null default 'text',
+  category text not null default 'General',
+  description text not null default '',
+  sort_order integer not null default 0,
   is_private boolean not null default false,
+  is_nsfw boolean not null default false,
+  slowmode_seconds integer not null default 0,
+  auto_delete_hours integer not null default 0,
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now(),
   unique (server_id, name)
 );
+
+alter table public.huddle_channels add column if not exists channel_type text not null default 'text';
+alter table public.huddle_channels add column if not exists category text not null default 'General';
+alter table public.huddle_channels add column if not exists description text not null default '';
+alter table public.huddle_channels add column if not exists sort_order integer not null default 0;
+alter table public.huddle_channels add column if not exists is_nsfw boolean not null default false;
+alter table public.huddle_channels add column if not exists slowmode_seconds integer not null default 0;
+alter table public.huddle_channels add column if not exists auto_delete_hours integer not null default 0;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.huddle_channels'::regclass
+      and conname = 'huddle_channels_channel_type_check'
+  ) then
+    alter table public.huddle_channels add constraint huddle_channels_channel_type_check
+      check (channel_type in ('text', 'voice', 'video', 'announcement', 'flash'));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.huddle_channels'::regclass
+      and conname = 'huddle_channels_slowmode_check'
+  ) then
+    alter table public.huddle_channels add constraint huddle_channels_slowmode_check
+      check (slowmode_seconds >= 0);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.huddle_channels'::regclass
+      and conname = 'huddle_channels_auto_delete_check'
+  ) then
+    alter table public.huddle_channels add constraint huddle_channels_auto_delete_check
+      check (auto_delete_hours >= 0);
+  end if;
+end;
+$$;
 
 create table if not exists public.huddle_channel_members (
   channel_id uuid not null references public.huddle_channels(id) on delete cascade,
@@ -289,6 +359,78 @@ $$;
 revoke all on function public.join_huddle_server(text) from public;
 grant execute on function public.join_huddle_server(text) to authenticated;
 
+create or replace function public.huddle_list_public_servers()
+returns table (
+  id uuid,
+  name text,
+  description text,
+  category text,
+  icon_url text,
+  banner_url text,
+  is_verified boolean,
+  member_count bigint,
+  features jsonb
+)
+language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select
+    s.id,
+    s.name,
+    s.description,
+    s.category,
+    s.icon_url,
+    s.banner_url,
+    s.is_verified,
+    count(m.user_id)::bigint,
+    s.features
+  from public.huddle_servers s
+  left join public.huddle_server_members m on m.server_id = s.id
+  where s.visibility = 'public'
+    and auth.uid() is not null
+    and not exists (
+      select 1 from public.huddle_server_members mine
+      where mine.server_id = s.id and mine.user_id = auth.uid()
+    )
+  group by s.id
+  order by s.is_verified desc, s.name
+  limit 100;
+$$;
+
+revoke all on function public.huddle_list_public_servers() from public, anon;
+grant execute on function public.huddle_list_public_servers() to authenticated;
+
+create or replace function public.join_huddle_public_server(p_server_id uuid)
+returns uuid
+language plpgsql security definer
+set search_path = public, pg_temp
+as $$
+declare
+  target_server uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in to join a network.';
+  end if;
+
+  select id into target_server
+  from public.huddle_servers
+  where id = p_server_id and visibility = 'public';
+
+  if target_server is null then
+    raise exception 'That public network is unavailable.';
+  end if;
+
+  insert into public.huddle_server_members (server_id, user_id, role)
+  values (target_server, auth.uid(), 'member')
+  on conflict (server_id, user_id) do nothing;
+
+  return target_server;
+end;
+$$;
+
+revoke all on function public.join_huddle_public_server(uuid) from public;
+grant execute on function public.join_huddle_public_server(uuid) to authenticated;
+
 create or replace function public.huddle_create_direct_conversation(target_user uuid)
 returns uuid
 language plpgsql security definer
@@ -397,7 +539,13 @@ grant select on public.huddle_profiles to authenticated;
 grant update (username, display_name) on public.huddle_profiles to authenticated;
 grant select (user_id, badge) on public.huddle_user_badges to authenticated;
 revoke all on public.huddle_admin_audit from anon, authenticated;
-grant select, insert, update, delete on public.huddle_servers to authenticated;
+grant select, delete on public.huddle_servers to authenticated;
+revoke insert, update on public.huddle_servers from authenticated;
+revoke insert (is_verified), update (is_verified) on public.huddle_servers from authenticated;
+grant insert (name, description, category, visibility, owner_id, invite_code, icon_url, banner_url, features)
+  on public.huddle_servers to authenticated;
+grant update (name, description, category, visibility, owner_id, invite_code, icon_url, banner_url, features)
+  on public.huddle_servers to authenticated;
 grant select, insert, update on public.huddle_server_members to authenticated;
 grant select, insert, update, delete on public.huddle_channels to authenticated;
 grant select, insert, delete on public.huddle_channel_members to authenticated;

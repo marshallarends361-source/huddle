@@ -1,4 +1,4 @@
-const CACHE_NAME = "huddle-shell-v1";
+const CACHE_NAME = "lightning-shell-v2";
 const SHELL = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -9,7 +9,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => key.startsWith("huddle-shell-") && key !== CACHE_NAME)
+      keys.filter((key) => (key.startsWith("huddle-shell-") || key.startsWith("lightning-shell-")) && key !== CACHE_NAME)
         .map((key) => caches.delete(key)),
     )),
   );

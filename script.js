@@ -50,6 +50,12 @@ const el = {
   dmList: $("#dm-list"),
   dmEmpty: $("#dm-empty"),
   friendsButton: $("#friends-button"),
+  exploreButton: $("#explore-button"),
+  exploreView: $("#explore-view"),
+  exploreList: $("#explore-network-list"),
+  exploreSearch: $("#explore-search"),
+  exploreFeedback: $("#explore-feedback"),
+  emptyExploreButton: $("#empty-explore-networks"),
   ownerButton: $("#owner-button"),
   base44ImportButton: $("#import-base44"),
   base44ImportDialog: $("#base44-import-dialog"),
@@ -100,11 +106,15 @@ const el = {
   channelDialog: $("#channel-dialog"),
   channelForm: $("#channel-form"),
   channelName: $("#channel-name"),
+  channelCategory: $("#channel-category"),
   channelKind: $("#channel-kind"),
   channelError: $("#channel-error"),
   serverDialog: $("#server-dialog"),
   serverForm: $("#server-form"),
   serverName: $("#server-name"),
+  serverDescription: $("#server-description"),
+  serverCategory: $("#server-category"),
+  serverVisibility: $("#server-visibility"),
   serverError: $("#server-error"),
   joinDialog: $("#join-dialog"),
   joinForm: $("#join-form"),
@@ -144,6 +154,7 @@ let activeUserId = null;
 let authMode = "login";
 let activeView = "friends";
 let servers = [];
+let publicServers = [];
 let currentServer = null;
 let channels = [];
 let currentChannel = null;
@@ -294,7 +305,7 @@ function setAuthMode(mode) {
     : forgot ? "Reset your password"
       : updatingPassword ? "Choose a new password"
         : "Welcome back";
-  el.authSubtitle.textContent = signup ? "Create an account and find your Huddle."
+  el.authSubtitle.textContent = signup ? "Create an account and find your Lightning."
     : forgot ? "We’ll email you a secure link to reset your password."
       : updatingPassword ? "Pick a new password for your account."
         : "Sign in to pick up the conversation.";
@@ -303,7 +314,7 @@ function setAuthMode(mode) {
       : updatingPassword ? "Update password"
         : "Sign in";
   el.authSwitch.textContent = signup ? "Sign in instead" : "Create an account";
-  el.authFootnote.firstChild.textContent = signup ? "Already have an account? " : "New to Huddle? ";
+  el.authFootnote.firstChild.textContent = signup ? "Already have an account? " : "New to Lightning? ";
   setNotice("");
 }
 
@@ -397,7 +408,7 @@ async function initialize() {
   try {
     const response = await fetch("/api/config", { cache: "no-store" });
     const config = await response.json();
-    if (!response.ok) throw new Error(config.error || "Huddle is not configured yet.");
+    if (!response.ok) throw new Error(config.error || "Lightning is not configured yet.");
     if (!config.supabaseUrl || !config.supabaseAnonKey) throw new Error("Supabase configuration is missing.");
     supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
       auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
@@ -427,7 +438,7 @@ async function initialize() {
     el.authView.hidden = false;
     setAuthMode("login");
     el.configError.hidden = false;
-    el.configError.textContent = `Huddle could not connect: ${friendlyError(error)} Add SUPABASE_URL and SUPABASE_ANON_KEY to Vercel, then redeploy.`;
+    el.configError.textContent = `Lightning could not connect: ${friendlyError(error)} Add SUPABASE_URL and SUPABASE_ANON_KEY to Vercel, then redeploy.`;
     $$("#auth-form input, #auth-form button, .auth-tabs button, #google-auth, #forgot-password").forEach((control) => {
       control.disabled = true;
     });
@@ -551,7 +562,7 @@ function subscribeToWorkspace() {
 async function loadServers() {
   const { data, error } = await supabase
     .from("huddle_server_members")
-    .select("server_id, role, created_at, huddle_servers(id, name, invite_code, icon_url)")
+    .select("server_id, role, created_at, huddle_servers(id, name, description, category, visibility, invite_code, icon_url, banner_url, is_verified, features)")
     .eq("user_id", session.user.id)
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -591,10 +602,12 @@ async function selectServer(server) {
   el.headerTools.hidden = false;
   el.serverSection.hidden = false;
   el.workspaceName.textContent = server.name;
-  el.workspaceSubtitle.textContent = server.role === "owner" || server.role === "admin" ? "Your server" : "Server";
+  el.workspaceSubtitle.textContent = server.role === "owner" || server.role === "admin" ? "Your network" : "Network";
   el.workspaceAvatar.textContent = initials(server.name);
   el.friendsButton.classList.remove("is-selected");
   el.friendsView.hidden = true;
+  el.exploreView.hidden = true;
+  el.exploreButton.classList.remove("is-selected");
   el.chatView.hidden = false;
   el.serverEmpty.hidden = false;
   el.messageScroll.hidden = true;
@@ -604,8 +617,9 @@ async function selectServer(server) {
   try {
     const { data, error } = await supabase
       .from("huddle_channels")
-      .select("id, server_id, name, kind, is_private, created_at")
+      .select("id, server_id, name, kind, channel_type, category, description, sort_order, is_private, created_at")
       .eq("server_id", server.id)
+      .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
     if (error) throw error;
     channels = data || [];
@@ -625,20 +639,33 @@ async function selectServer(server) {
 function renderChannels() {
   el.channelList.replaceChildren();
   el.channelEmpty.hidden = channels.length > 0;
+  const groupedChannels = new Map();
   for (const channel of channels) {
-    const button = document.createElement("button");
-    button.className = `channel-item${currentChannel?.id === channel.id ? " is-selected" : ""}`;
-    button.type = "button";
-    button.dataset.id = channel.id;
-    const symbol = document.createElement("span");
-    symbol.className = "channel-symbol";
-    symbol.textContent = channel.kind === "voice" ? "◖" : "#";
-    const name = document.createElement("span");
-    name.className = "channel-name";
-    name.textContent = channel.name;
-    button.append(symbol, name);
-    button.addEventListener("click", () => selectChannel(channel));
-    el.channelList.append(button);
+    const category = channel.category || "General";
+    const categoryChannels = groupedChannels.get(category) || [];
+    categoryChannels.push(channel);
+    groupedChannels.set(category, categoryChannels);
+  }
+  for (const [category, categoryChannels] of groupedChannels) {
+    const heading = document.createElement("span");
+    heading.className = "channel-category";
+    heading.textContent = category;
+    el.channelList.append(heading);
+    for (const channel of categoryChannels) {
+      const button = document.createElement("button");
+      button.className = `channel-item${currentChannel?.id === channel.id ? " is-selected" : ""}`;
+      button.type = "button";
+      button.dataset.id = channel.id;
+      const symbol = document.createElement("span");
+      symbol.className = "channel-symbol";
+      symbol.textContent = channel.kind === "voice" ? "◖" : "#";
+      const name = document.createElement("span");
+      name.className = "channel-name";
+      name.textContent = channel.name;
+      button.append(symbol, name);
+      button.addEventListener("click", () => selectChannel(channel));
+      el.channelList.append(button);
+    }
   }
 }
 
@@ -651,7 +678,7 @@ async function selectChannel(channel) {
   el.headerTools.hidden = false;
   el.serverSection.hidden = false;
   el.workspaceName.textContent = currentServer?.name || "Server";
-  el.workspaceSubtitle.textContent = currentServer?.role === "owner" || currentServer?.role === "admin" ? "Your server" : "Server";
+  el.workspaceSubtitle.textContent = currentServer?.role === "owner" || currentServer?.role === "admin" ? "Your network" : "Network";
   el.workspaceAvatar.textContent = initials(currentServer?.name);
   $("#invite-members").hidden = false;
   renderChannels();
@@ -660,6 +687,8 @@ async function selectChannel(channel) {
   el.messageForm.hidden = false;
   el.chatView.hidden = false;
   el.friendsView.hidden = true;
+  el.exploreView.hidden = true;
+  el.exploreButton.classList.remove("is-selected");
   el.friendsButton.classList.remove("is-selected");
   el.startCall.hidden = channel.kind !== "voice";
   el.searchContainer.hidden = false;
@@ -752,6 +781,8 @@ async function selectConversation(conversation) {
   renderConversations();
   closeSidebar();
   el.friendsView.hidden = true;
+  el.exploreView.hidden = true;
+  el.exploreButton.classList.remove("is-selected");
   el.chatView.hidden = false;
   el.serverEmpty.hidden = true;
   el.messageScroll.hidden = false;
@@ -774,6 +805,7 @@ async function showFriends() {
   currentConversation = null;
   el.ownerView.hidden = true;
   el.ownerButton.classList.remove("is-selected");
+  el.exploreButton.classList.remove("is-selected");
   closeSidebar();
   renderConversations();
   renderServers();
@@ -786,12 +818,144 @@ async function showFriends() {
   el.headerTools.hidden = true;
   el.chatView.hidden = true;
   el.friendsView.hidden = false;
+  el.exploreView.hidden = true;
+  el.exploreButton.classList.remove("is-selected");
   setHeader("Friends", "Find your people and start a conversation.", "♙");
   try {
     await Promise.all([loadFriendships(), loadConversations()]);
     renderFriends();
   } catch (error) {
     setFriendFeedback(`Could not load friends: ${friendlyError(error)}`, true);
+  }
+}
+
+function setExploreFeedback(message, isError = false) {
+  el.exploreFeedback.textContent = message;
+  el.exploreFeedback.classList.toggle("is-error", isError);
+  el.exploreFeedback.hidden = !message;
+}
+
+async function showExplore() {
+  activeView = "explore";
+  currentChannel = null;
+  currentConversation = null;
+  el.ownerView.hidden = true;
+  el.ownerButton.classList.remove("is-selected");
+  el.friendsButton.classList.remove("is-selected");
+  el.exploreButton.classList.add("is-selected");
+  el.serverSection.hidden = true;
+  $("#invite-members").hidden = true;
+  el.headerTools.hidden = true;
+  el.chatView.hidden = true;
+  el.friendsView.hidden = true;
+  el.exploreView.hidden = false;
+  el.workspaceName.textContent = "Explore";
+  el.workspaceSubtitle.textContent = "Public networks";
+  el.workspaceAvatar.textContent = "⌕";
+  setHeader("Explore", "Discover public communities and find your next conversation.", "⌕");
+  closeSidebar();
+  await loadPublicServers();
+}
+
+async function loadPublicServers() {
+  setExploreFeedback("Loading public networks…");
+  el.exploreList.replaceChildren();
+  try {
+    const { data, error } = await supabase.rpc("huddle_list_public_servers");
+    if (error) throw error;
+    publicServers = data || [];
+    renderPublicServers();
+    if (!publicServers.length) setExploreFeedback("No public networks are available yet.");
+  } catch (error) {
+    publicServers = [];
+    setExploreFeedback(`Could not load public networks: ${friendlyError(error)}`, true);
+  }
+}
+
+function renderPublicServers() {
+  const query = el.exploreSearch.value.trim().toLowerCase();
+  const filtered = publicServers.filter((server) =>
+    [server.name, server.description, server.category]
+      .some((value) => typeof value === "string" && value.toLowerCase().includes(query)),
+  );
+  el.exploreList.replaceChildren();
+  if (!filtered.length && publicServers.length) {
+    setExploreFeedback("No networks match your search.");
+    return;
+  }
+  for (const server of filtered) {
+    const card = document.createElement("article");
+    card.className = "network-card";
+    const banner = document.createElement("div");
+    banner.className = "network-banner";
+    if (typeof server.banner_url === "string" && /^https?:\/\//i.test(server.banner_url)) {
+      const image = document.createElement("img");
+      image.src = server.banner_url;
+      image.alt = "";
+      banner.append(image);
+    }
+    const body = document.createElement("div");
+    body.className = "network-card-body";
+    const heading = document.createElement("div");
+    heading.className = "network-card-heading";
+    const avatar = document.createElement("span");
+    avatar.className = "network-avatar";
+    if (typeof server.icon_url === "string" && /^https?:\/\//i.test(server.icon_url)) {
+      const image = document.createElement("img");
+      image.src = server.icon_url;
+      image.alt = "";
+      avatar.append(image);
+    } else {
+      avatar.textContent = initials(server.name);
+    }
+    const title = document.createElement("div");
+    title.className = "network-card-title";
+    const name = document.createElement("strong");
+    name.textContent = server.name;
+    title.append(name);
+    if (server.is_verified) {
+      const verified = document.createElement("span");
+      verified.className = "verified-mark";
+      verified.textContent = "✓";
+      verified.title = "Verified network";
+      title.append(verified);
+    }
+    heading.append(avatar, title);
+    const description = document.createElement("p");
+    description.className = "network-description";
+    description.textContent = server.description || `A public ${server.category || "community"} network.`;
+    const details = document.createElement("div");
+    details.className = "network-card-details";
+    const category = document.createElement("span");
+    category.textContent = server.category || "Community";
+    const count = document.createElement("span");
+    count.textContent = `${server.member_count || 0} member${server.member_count === 1 ? "" : "s"}`;
+    details.append(category, count);
+    const join = actionButton("Join network", "join-public-network", server.id, "primary-button");
+    join.classList.add("network-join-button");
+    body.append(heading, description, details, join);
+    card.append(banner, body);
+    el.exploreList.append(card);
+  }
+  setExploreFeedback("");
+}
+
+async function joinPublicNetwork(serverId, button) {
+  setBusy(button, true, "Joining…");
+  try {
+    const { data: joinedId, error } = await supabase.rpc("join_huddle_public_server", {
+      p_server_id: serverId,
+    });
+    if (error) throw error;
+    await loadServers();
+    const server = servers.find((item) => item.id === joinedId);
+    if (!server) throw new Error("Joined the network, but couldn't load it. Refresh and try again.");
+    await showFriends();
+    await selectServer(server);
+    showToast(`You joined ${server.name}.`);
+  } catch (error) {
+    showToast(`Could not join network: ${friendlyError(error)}`, "error");
+    setBusy(button, false, "Joining…");
   }
 }
 
@@ -846,16 +1010,18 @@ async function showOwnerConsole() {
   closeSidebar();
   el.ownerButton.classList.add("is-selected");
   el.friendsButton.classList.remove("is-selected");
+  el.exploreButton.classList.remove("is-selected");
   el.ownerView.hidden = false;
   el.chatView.hidden = true;
   el.friendsView.hidden = true;
+  el.exploreView.hidden = true;
   el.headerTools.hidden = true;
   el.serverSection.hidden = true;
   $("#invite-members").hidden = true;
   el.workspaceName.textContent = "Owner console";
   el.workspaceSubtitle.textContent = "Platform administration";
   el.workspaceAvatar.textContent = "✳";
-  setHeader("Owner console", "Manage Huddle accounts, badges, and server access.", "⚙");
+  setHeader("Owner console", "Manage Lightning accounts, badges, and network access.", "⚙");
   if (!ownerReady) {
     setOwnerMessage("Add SUPABASE_SERVICE_ROLE_KEY to Vercel as a server-only environment variable, then redeploy.");
     return;
@@ -922,7 +1088,7 @@ function renderOwnerUsers() {
     const identity = document.createElement("span");
     identity.className = "owner-user-identity";
     const name = document.createElement("strong");
-    name.textContent = user.profile?.display_name || user.profile?.username || user.email || "Huddle member";
+    name.textContent = user.profile?.display_name || user.profile?.username || user.email || "Lightning member";
     const email = document.createElement("small");
     email.textContent = user.email || "No email";
     identity.append(name, email);
@@ -1155,10 +1321,10 @@ function createFriendRow(profile, online) {
   const copy = document.createElement("span");
   copy.className = "friend-copy";
   const name = document.createElement("strong");
-  name.textContent = profile?.display_name || profile?.username || "Huddle member";
+  name.textContent = profile?.display_name || profile?.username || "Lightning member";
   appendUserBadges(name, profile?.id);
   const handle = document.createElement("small");
-  handle.textContent = profile?.username ? `@${profile.username}${online ? " · Online" : ""}` : online ? "Online" : "Huddle member";
+  handle.textContent = profile?.username ? `@${profile.username}${online ? " · Online" : ""}` : online ? "Online" : "Lightning member";
   copy.append(name, handle);
   row.append(avatarWrap, copy);
   return row;
@@ -1203,7 +1369,7 @@ async function addFriend(event) {
       .eq("username", username)
       .maybeSingle();
     if (error) throw error;
-    if (!profile) throw new Error("No Huddle account has that username.");
+    if (!profile) throw new Error("No Lightning account has that username.");
     if (profile.id === session.user.id) throw new Error("You can't add yourself as a friend.");
     const { data: existing, error: existingError } = await supabase
       .from("huddle_friendships")
@@ -1327,7 +1493,7 @@ async function openGroupDialog() {
       checkbox.name = "group-member";
       checkbox.value = userId;
       const title = document.createElement("span");
-      title.textContent = profile?.display_name || profile?.username || "Huddle member";
+      title.textContent = profile?.display_name || profile?.username || "Lightning member";
       label.append(checkbox, title);
       el.groupFriendPicker.append(label);
     }
@@ -1388,10 +1554,17 @@ async function createServer(event) {
   const button = $("#create-server-button");
   setBusy(button, true, "Creating…");
   try {
+    const description = el.serverDescription.value.trim().slice(0, 500);
     const { data: server, error } = await supabase
       .from("huddle_servers")
-      .insert({ name, owner_id: session.user.id })
-      .select("id, name, invite_code, icon_url")
+      .insert({
+        name,
+        description,
+        category: el.serverCategory.value,
+        visibility: el.serverVisibility.value,
+        owner_id: session.user.id,
+      })
+      .select("id, name, description, category, visibility, invite_code, icon_url, banner_url, is_verified, features")
       .single();
     if (error) throw error;
     await loadServers();
@@ -1453,15 +1626,19 @@ async function createChannel(event) {
   const button = $("#create-channel-button");
   setBusy(button, true, "Creating…");
   try {
+    const channelType = el.channelKind.value;
+    const kind = channelType === "voice" || channelType === "video" ? "voice" : "text";
     const { data: channel, error } = await supabase
       .from("huddle_channels")
       .insert({
         server_id: currentServer.id,
         name,
-        kind: el.channelKind.value,
+        kind,
+        channel_type: channelType,
+        category: el.channelCategory.value.trim().slice(0, 50) || "General",
         created_by: session.user.id,
       })
-      .select("id, server_id, name, kind, is_private, created_at")
+      .select("id, server_id, name, kind, channel_type, category, description, sort_order, is_private, created_at")
       .single();
     if (error) throw error;
     channels.push(channel);
@@ -1513,7 +1690,7 @@ async function loadMessages(target) {
   const { data, error } = await filtered.order("created_at", { ascending: false }).limit(100);
   if (generation !== messageLoadGeneration) return;
   if (error) {
-    setBanner(`Could not load messages: ${friendlyError(error)} Check that the Huddle schema has been applied.`);
+    setBanner(`Could not load messages: ${friendlyError(error)} Check that huddle-setup.sql has been applied in Supabase.`);
     return;
   }
   messages = (data || []).reverse();
@@ -1615,7 +1792,7 @@ function createMessageNode(message) {
   header.className = "message-header";
   const author = document.createElement("span");
   author.className = "message-author";
-  author.textContent = ownMessage ? displayName(session.user) : profile?.display_name || profile?.username || "Huddle member";
+  author.textContent = ownMessage ? displayName(session.user) : profile?.display_name || profile?.username || "Lightning member";
   appendUserBadges(author, message.author_id);
   const time = document.createElement("time");
   time.className = "message-time";
@@ -1935,6 +2112,7 @@ function bindEvents() {
   el.googleAuth.addEventListener("click", startGoogleAuth);
   el.signOut.addEventListener("click", signOut);
   el.friendsButton.addEventListener("click", showFriends);
+  el.exploreButton.addEventListener("click", showExplore);
   el.ownerButton.addEventListener("click", showOwnerConsole);
   el.base44ImportButton.addEventListener("click", () => {
     el.base44ImportMessage.hidden = true;
@@ -1942,6 +2120,12 @@ function bindEvents() {
   });
   el.base44ImportForm.addEventListener("submit", importBase44Archive);
   $("#home-button").addEventListener("click", showFriends);
+  el.emptyExploreButton.addEventListener("click", showExplore);
+  el.exploreSearch.addEventListener("input", renderPublicServers);
+  el.exploreList.addEventListener("click", (event) => {
+    const button = event.target.closest('[data-action="join-public-network"]');
+    if (button) joinPublicNetwork(button.dataset.id, button);
+  });
   el.ownerRefresh.addEventListener("click", async () => {
     await Promise.all([loadOwnerUsers(true), loadOwnerServers()]);
   });
@@ -1958,7 +2142,6 @@ function bindEvents() {
   $("#create-server").addEventListener("click", () => el.serverDialog.showModal());
   $("#empty-create-server").addEventListener("click", () => el.serverDialog.showModal());
   $("#join-server").addEventListener("click", () => el.joinDialog.showModal());
-  $("#empty-join-server").addEventListener("click", () => el.joinDialog.showModal());
   $("#new-channel").addEventListener("click", () => {
     setDialogError(el.channelError, "");
     el.channelDialog.showModal();
@@ -2044,7 +2227,7 @@ function bindEvents() {
       }
     }
   });
-  window.addEventListener("offline", () => setBanner("You’re offline. Huddle will reconnect when your connection returns."));
+  window.addEventListener("offline", () => setBanner("You’re offline. Lightning will reconnect when your connection returns."));
   window.addEventListener("online", () => {
     setBanner("");
     showToast("You’re back online.");
