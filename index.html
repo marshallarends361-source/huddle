@@ -3,70 +3,330 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Login | Lightning</title>
-    <link rel="stylesheet" href="styles.css" />
+    <meta name="theme-color" content="#101b1a" />
+    <meta name="description" content="A calm, real-time space for your team to talk." />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>Huddle — team chat</title>
   </head>
   <body>
-    <main class="login-shell">
-      <section class="login-card" aria-labelledby="login-title">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M10 5h4v14h-4V5Z" fill="currentColor" opacity=".45"/>
-            <path d="M15 7l4 4-4 4M19 11H7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+    <div class="startup" id="startup">
+      <span class="brand-mark" aria-hidden="true">h</span>
+      <p>Connecting to Huddle…</p>
+    </div>
+
+    <main id="auth-view" class="auth-view" hidden>
+      <section class="auth-story">
+        <a class="brand" href="/" aria-label="Huddle home">
+          <span class="brand-mark" aria-hidden="true">h</span>
+          <span>huddle</span>
+        </a>
+        <div class="story-copy">
+          <span class="eyebrow">A little closer, wherever you are</span>
+          <h1>Good conversations<br />make great things.</h1>
+          <p>A simple, welcoming space for your team to share ideas and keep the work moving.</p>
+          <div class="story-note">
+            <span class="presence-dot"></span>
+            <span>Room for everyone to join in.</span>
+          </div>
         </div>
+        <span class="story-orbit orbit-one" aria-hidden="true"></span>
+        <span class="story-orbit orbit-two" aria-hidden="true"></span>
+        <span class="story-orbit orbit-three" aria-hidden="true"></span>
+      </section>
 
-        <header class="card-header">
-          <h1 id="login-title">Welcome back</h1>
-          <p>Log in to your account</p>
-        </header>
+      <section class="auth-side" aria-labelledby="auth-title">
+        <div class="auth-card">
+          <div class="mobile-brand">
+            <span class="brand-mark" aria-hidden="true">h</span>
+            <span>huddle</span>
+          </div>
+          <p class="eyebrow" id="auth-eyebrow">YOUR TEAM, TOGETHER</p>
+          <h2 id="auth-title">Welcome back</h2>
+          <p class="auth-subtitle" id="auth-subtitle">Sign in to pick up the conversation.</p>
 
-        <button class="google-button" type="button" id="google-login">
-          <svg class="google-icon" viewBox="0 0 18 18" aria-hidden="true">
-            <path fill="#4285F4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.688-3.876 2.688-6.616Z"/>
-            <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.258c-.806.54-1.836.86-3.048.86-2.344 0-4.328-1.583-5.036-3.71H.956v2.332A9 9 0 0 0 9 18Z"/>
-            <path fill="#FBBC05" d="M3.964 10.712A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.712V4.956H.956A9 9 0 0 0 0 9c0 1.452.348 2.827.956 4.044l3.008-2.332Z"/>
-            <path fill="#EA4335" d="M9 3.58c1.321 0 2.507.454 3.44 1.345l2.581-2.581C13.463.892 11.426 0 9 0A9 9 0 0 0 .956 4.956l3.008 2.332C4.672 5.163 6.656 3.58 9 3.58Z"/>
-          </svg>
-          <span>Continue with Google</span>
-        </button>
+          <div id="auth-notice" class="notice" role="status" hidden></div>
+          <div id="config-error" class="notice notice-error" role="alert" hidden></div>
 
-        <div class="divider"><span>or</span></div>
-
-        <form id="login-form" novalidate>
-          <div class="field">
-            <label for="identity">Username or Email</label>
-            <div class="input-wrap">
-              <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M16 8.2A4 4 0 1 1 12 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-                <text x="12" y="15.8" text-anchor="middle" font-size="8" fill="currentColor" font-weight="700">@</text>
-              </svg>
-              <input id="identity" name="identity" type="text" placeholder="username or you@example.com" autocomplete="username" />
-            </div>
+          <div class="auth-tabs" role="tablist" aria-label="Account">
+            <button class="auth-tab is-active" id="login-tab" type="button" role="tab" aria-selected="true">Sign in</button>
+            <button class="auth-tab" id="signup-tab" type="button" role="tab" aria-selected="false">Create account</button>
           </div>
 
-          <div class="field">
-            <div class="label-row">
-              <label for="password">Password</label>
-              <a href="#" id="forgot-link">Forgot password?</a>
+          <form id="auth-form" novalidate>
+            <div class="field" id="name-field" hidden>
+              <label for="display-name">Your name</label>
+              <input id="display-name" name="name" type="text" autocomplete="name" maxlength="40" placeholder="How should we call you?" />
             </div>
-            <div class="input-wrap">
-              <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/>
-                <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-              </svg>
-              <input id="password" name="password" type="password" placeholder="••••••••" autocomplete="current-password" />
+            <div class="field" id="username-field" hidden>
+              <label for="username">Username</label>
+              <input id="username" name="username" type="text" autocomplete="username" maxlength="24" placeholder="e.g. alex_rivera" />
             </div>
-          </div>
+            <div class="field">
+              <label for="email">Email address</label>
+              <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" />
+            </div>
+            <div class="field" id="password-field">
+              <div class="field-label-row">
+                <label for="password" id="password-label">Password</label>
+                <button class="text-button" id="forgot-password" type="button">Forgot password?</button>
+              </div>
+              <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" />
+            </div>
+            <div class="field" id="confirm-field" hidden>
+              <label for="confirm-password">Confirm password</label>
+              <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again" />
+            </div>
+            <button class="primary-button auth-submit" id="auth-submit" type="submit">Sign in</button>
+          </form>
 
-          <p class="form-message" id="form-message" role="alert"></p>
-          <button class="login-button" type="submit">Log in</button>
-        </form>
-
-        <p class="signup-copy">Don&apos;t have an account? <a href="#" id="create-account">Create one</a></p>
+          <div class="auth-divider" id="auth-divider"><span>or</span></div>
+          <button class="secondary-button google-button" id="google-auth" type="button">
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <path fill="#4285F4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.688-3.876 2.688-6.616Z"/>
+              <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.258c-.806.54-1.836.86-3.048.86-2.344 0-4.328-1.583-5.036-3.71H.956v2.332A9 9 0 0 0 9 18Z"/>
+              <path fill="#FBBC05" d="M3.964 10.712A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.712V4.956H.956A9 9 0 0 0 0 9c0 1.452.348 2.827.956 4.044l3.008-2.332Z"/>
+              <path fill="#EA4335" d="M9 3.58c1.321 0 2.507.454 3.44 1.345l2.581-2.581C13.463.892 11.426 0 9 0A9 9 0 0 0 .956 4.956l3.008 2.332C4.672 5.163 6.656 3.58 9 3.58Z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+          <p class="auth-footnote" id="auth-footnote">
+            New to Huddle?
+            <button class="text-button" id="auth-switch" type="button">Create an account</button>
+          </p>
+          <button class="text-button back-to-login" id="back-to-login" type="button" hidden>Back to sign in</button>
+        </div>
+        <p class="side-caption">A quieter corner of the internet for your team.</p>
       </section>
     </main>
-    <script src="script.js"></script>
+
+    <main id="app-view" class="workspace" hidden>
+      <nav class="server-rail" aria-label="Servers">
+        <button class="rail-home" id="home-button" type="button" aria-label="Direct messages" title="Direct messages">
+          <span class="brand-mark" aria-hidden="true">h</span>
+        </button>
+        <div class="rail-divider"></div>
+        <div class="server-list" id="server-list"></div>
+        <button class="rail-action" id="create-server" type="button" aria-label="Create a server" title="Create a server">+</button>
+        <button class="rail-action join-server-action" id="join-server" type="button" aria-label="Join a server" title="Join a server">↗</button>
+      </nav>
+
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+          <a class="brand sidebar-brand" href="/" aria-label="Huddle home">
+            <span class="brand-mark" aria-hidden="true">h</span>
+            <span>huddle</span>
+          </a>
+          <div class="workspace-label" id="workspace-label">
+            <span class="workspace-avatar" id="workspace-avatar" aria-hidden="true">H</span>
+            <span class="workspace-label-text"><strong id="workspace-name">Direct messages</strong><small id="workspace-subtitle">Your conversations</small></span>
+            <button class="icon-button invite-button" id="invite-members" type="button" aria-label="Invite people" title="Invite people">＋</button>
+          </div>
+          <nav class="sidebar-primary-nav" aria-label="Main navigation">
+            <button class="sidebar-nav-item is-selected" id="friends-button" type="button">
+              <span class="nav-icon">♙</span><span>Friends</span>
+            </button>
+          </nav>
+          <div class="channel-section" id="server-section" hidden>
+            <div class="section-heading"><span>TEXT &amp; VOICE CHANNELS</span><button class="icon-button" id="new-channel" type="button" aria-label="Create channel" title="Create channel">+</button></div>
+            <nav class="channel-list" id="channel-list" aria-label="Server channels"></nav>
+            <p class="sidebar-empty" id="channel-empty" hidden>No channels yet. Create one to start.</p>
+          </div>
+          <div class="dm-section">
+            <div class="section-heading"><span>DIRECT MESSAGES</span><button class="icon-button" id="new-group-dm" type="button" aria-label="Start a group message" title="Start a group message">+</button></div>
+            <nav class="dm-list" id="dm-list" aria-label="Direct messages"></nav>
+            <p class="sidebar-empty" id="dm-empty" hidden>No conversations yet. Add a friend to start one.</p>
+          </div>
+        </div>
+        <div class="sidebar-bottom">
+          <div class="user-profile">
+            <span class="user-avatar" id="user-avatar" aria-hidden="true">H</span>
+            <span class="user-details"><strong id="user-name">Member</strong><small id="user-email"></small></span>
+            <button class="icon-button signout-button" id="sign-out" type="button" aria-label="Sign out" title="Sign out">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-8h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" /></svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+      <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation"></button>
+
+      <section class="chat-panel">
+        <header class="chat-header">
+          <button class="icon-button mobile-menu-button" id="mobile-menu" type="button" aria-label="Open navigation">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+          <div class="channel-meta">
+            <h1><span class="hash-mark" id="heading-symbol">#</span><span id="channel-title">Friends</span></h1>
+            <p id="channel-subtitle">Find your people and start a conversation.</p>
+          </div>
+          <div class="header-tools" id="header-tools">
+            <span class="online-indicator"><i id="connection-dot"></i><span id="online-count">Connecting</span></span>
+            <label class="search-box" for="message-search" id="search-container">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+              <input id="message-search" type="search" placeholder="Search messages" aria-label="Search messages" />
+              <kbd>⌘ K</kbd>
+            </label>
+            <button class="call-button" id="start-call" type="button" title="Start a voice or video call" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16.5v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.12 3.78 2 2 0 0 1 3.1 1.6h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.1L7.1 9.47a16 16 0 0 0 6 6l1.25-1.25a2 2 0 0 1 2.1-.45c.9.35 1.84.58 2.8.7a2 2 0 0 1 1.75 2.03Z"/></svg>
+              <span>Call</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="connection-banner" id="connection-banner" role="status" hidden></div>
+
+        <section class="chat-view" id="chat-view" hidden>
+          <div class="server-empty-state" id="server-empty" hidden>
+            <div class="empty-illustration" aria-hidden="true">✳</div>
+            <p class="eyebrow">YOUR SPACE, YOUR PEOPLE</p>
+            <h2>Start a Huddle</h2>
+            <p>Create a server for your community or join one with an invite link.</p>
+            <div class="empty-actions"><button class="primary-button" id="empty-create-server" type="button">Create a server</button><button class="secondary-button" id="empty-join-server" type="button">Join a server</button></div>
+          </div>
+          <section class="message-scroll" id="message-scroll" aria-label="Conversation">
+            <div class="channel-welcome" id="channel-welcome">
+              <span class="welcome-hash">#</span>
+              <p class="eyebrow">YOU’RE IN THE RIGHT PLACE</p>
+              <h2 id="welcome-title">Welcome to #general</h2>
+              <p>This is the beginning of the conversation. Say hello and make yourself at home.</p>
+            </div>
+            <div class="message-list" id="message-list" role="log" aria-live="polite" aria-relevant="additions text"></div>
+            <p class="message-empty" id="message-empty" hidden>No messages match your search.</p>
+          </section>
+          <form class="composer" id="message-form">
+            <div class="composer-box">
+              <textarea id="message-input" rows="1" maxlength="2000" placeholder="Message #general" aria-label="Write a message"></textarea>
+              <div class="composer-footer">
+                <span class="composer-hint">Return to send · Shift + Return for a new line</span>
+                <div class="composer-actions">
+                  <span class="character-count" id="character-count">0 / 2000</span>
+                  <button class="send-button" id="send-message" type="submit" aria-label="Send message">
+                    <span>Send</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.8-7-7-3.8L21 3Z"/><path d="M10 14 21 3"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <section class="friends-view" id="friends-view" hidden>
+          <div class="friends-content">
+            <div class="friends-heading">
+              <div><p class="eyebrow">YOUR HUDDLE</p><h2>Friends</h2><p>Find a friend or pick up a conversation.</p></div>
+              <form class="add-friend-form" id="add-friend-form">
+                <label class="sr-only" for="friend-username">Friend username</label>
+                <span>@</span><input id="friend-username" autocomplete="off" placeholder="Add by username" required />
+                <button class="primary-button" type="submit" id="add-friend-button">Add friend</button>
+              </form>
+            </div>
+            <div class="friend-tabs" role="tablist" aria-label="Friend list">
+              <button class="friend-tab is-active" data-friend-tab="online" type="button">Online</button>
+              <button class="friend-tab" data-friend-tab="all" type="button">All</button>
+              <button class="friend-tab" data-friend-tab="pending" type="button">Pending <span class="pending-count" id="pending-count" hidden>0</span></button>
+            </div>
+            <p class="friend-feedback" id="friend-feedback" role="status" hidden></p>
+            <div class="friend-list" id="friend-list"></div>
+            <div class="pending-list" id="pending-list" hidden></div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <dialog class="app-dialog" id="server-dialog" aria-labelledby="server-dialog-title">
+      <form id="server-form">
+        <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        <span class="dialog-icon">✳</span>
+        <h2 id="server-dialog-title">Create your server</h2>
+        <p>A server is your community’s home. Start with a name; you can customize it later.</p>
+        <label for="server-name">Server name</label>
+        <input id="server-name" name="name" maxlength="60" required placeholder="e.g. Design Club" />
+        <p class="dialog-error" id="server-error" role="alert" hidden></p>
+        <button class="primary-button" type="submit" id="create-server-button">Create server</button>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="join-dialog" aria-labelledby="join-dialog-title">
+      <form id="join-form">
+        <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        <span class="dialog-icon">↗</span>
+        <h2 id="join-dialog-title">Join a server</h2>
+        <p>Paste an invite link or code to join a community.</p>
+        <label for="invite-code">Invite link or code</label>
+        <input id="invite-code" name="invite" required placeholder="huddle.chat/invite/…" />
+        <p class="dialog-error" id="join-error" role="alert" hidden></p>
+        <button class="primary-button" type="submit" id="join-server-button">Join server</button>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="channel-dialog" aria-labelledby="channel-dialog-title">
+      <form id="channel-form">
+        <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        <span class="dialog-icon">#</span>
+        <h2 id="channel-dialog-title">Create a channel</h2>
+        <p>Give your server a new place to talk or hang out.</p>
+        <label for="channel-name">Channel name</label>
+        <input id="channel-name" name="name" maxlength="30" required placeholder="e.g. project-launch" />
+        <label for="channel-kind">Channel type</label>
+        <select id="channel-kind" name="kind"><option value="text">Text</option><option value="voice">Voice &amp; video</option></select>
+        <p class="dialog-error" id="channel-error" role="alert" hidden></p>
+        <button class="primary-button" type="submit" id="create-channel-button">Create channel</button>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="group-dialog" aria-labelledby="group-dialog-title">
+      <form id="group-form">
+        <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        <span class="dialog-icon">♧</span>
+        <h2 id="group-dialog-title">Start a group message</h2>
+        <p>Choose friends to bring into the conversation.</p>
+        <label for="group-name">Group name <span class="optional-label">optional</span></label>
+        <input id="group-name" maxlength="50" placeholder="e.g. Weekend plans" />
+        <div class="group-friend-picker" id="group-friend-picker"></div>
+        <p class="dialog-error" id="group-error" role="alert" hidden></p>
+        <button class="primary-button" type="submit" id="create-group-button">Start conversation</button>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="invite-dialog" aria-labelledby="invite-dialog-title">
+      <form id="invite-form">
+        <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        <span class="dialog-icon">↗</span>
+        <h2 id="invite-dialog-title">Invite people</h2>
+        <p>Share this invite code with people you want in your server.</p>
+        <label for="server-invite-link">Invite link</label>
+        <div class="invite-link-row"><input id="server-invite-link" readonly /><button class="secondary-button" id="copy-invite" type="button">Copy</button></div>
+        <p class="dialog-error" id="invite-error" role="status" hidden></p>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="edit-dialog" aria-labelledby="edit-dialog-title">
+      <form id="edit-form">
+        <button class="dialog-close icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        <span class="dialog-icon">✎</span>
+        <h2 id="edit-dialog-title">Edit message</h2>
+        <label for="edit-message">Message</label>
+        <textarea id="edit-message" maxlength="2000" required rows="4"></textarea>
+        <p class="dialog-error" id="edit-error" role="alert" hidden></p>
+        <button class="primary-button" type="submit" id="save-edit">Save changes</button>
+      </form>
+    </dialog>
+
+    <dialog class="call-dialog" id="call-dialog" aria-labelledby="call-title">
+      <header class="call-header"><div><p class="eyebrow">HUDDLE CALL</p><h2 id="call-title">Connecting…</h2></div><span class="call-quality" id="call-quality">Secure, real-time audio &amp; video</span></header>
+      <div class="call-grid" id="call-grid"></div>
+      <div class="audio-mounts" id="audio-mounts"></div>
+      <footer class="call-controls">
+        <button class="call-control" id="toggle-mic" type="button"><span class="control-icon">🎙</span><span>Mute</span></button>
+        <button class="call-control" id="toggle-camera" type="button"><span class="control-icon">▣</span><span>Camera off</span></button>
+        <button class="call-control" id="share-screen" type="button"><span class="control-icon">▱</span><span>Share screen</span></button>
+        <button class="call-control leave-call" id="leave-call" type="button"><span class="control-icon">☎</span><span>Leave</span></button>
+      </footer>
+      <p class="call-error" id="call-error" role="alert" hidden></p>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/script.js"></script>
   </body>
 </html>
